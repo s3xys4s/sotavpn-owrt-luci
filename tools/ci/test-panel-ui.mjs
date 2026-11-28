@@ -24,6 +24,7 @@ try {
     exceptions: { rules: "", sources: [], files: [] }
   };
   const actions = [];
+  let pingReads=0;
   let upload = Buffer.alloc(0), receivedContinuation = false;
   await page.route("**/router-rpc", async route => {
     const { id, method, params } = route.request().postDataJSON();
@@ -37,6 +38,10 @@ try {
         break;
       case "logs": result = ["info", "warn"].map(level => ({ level, time: "2026-01-01T12:00:00Z", message: level })); break;
       case "network.get": result = network; break;
+      case "server.pings":
+        pingReads++;
+        result = pingReads===1 ? {running:true,servers:{}} : {running:false,servers:{7:{ms:29,method:"tcp"},8:null}};
+        break;
       case "diagnostics.latency": result = {latency_ms:37}; break;
       case "network.refresh": result = {running:true}; break;
       case "network.refreshStatus": result = {running:false,checked:2,failed:1}; break;
@@ -75,7 +80,13 @@ try {
   assert.equal(await page.locator("#hwid").isDisabled(), true);
   const toolbar = page.locator(".sota-service-actions button");
   assert.deepEqual(await toolbar.allTextContents(), ["Старт", "Стоп", "Перезапуск"]);
+  await page.locator("#server").focus();
+  await page.waitForFunction(()=>document.querySelector('#server option[value="7"]').textContent==="Local fixture · 29 мс (TCP)");
+  assert.equal(await page.locator('#server option[value="8"]').textContent(),"Second fixture · нет ответа");
   await page.locator("[data-language=en]").click();
+  assert.equal(await page.locator('#server option[value="7"]').textContent(),"Local fixture · 29 ms (TCP)");
+  assert.equal(await page.locator('#server option[value="8"]').textContent(),"Second fixture · no reply");
+  assert.equal(actions.length,0,"opening the picker must leave the tunnel alone");
   assert.deepEqual(await toolbar.allTextContents(), ["Start", "Stop", "Restart"]);
   assert.equal(await page.locator("#core-version").textContent(), "kittencore/fixture");
   await page.getByRole("button", {name:"Update core"}).click();
