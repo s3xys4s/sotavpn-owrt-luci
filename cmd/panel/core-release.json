@@ -1,0 +1,8 @@
+{
+  "version": "1.9.1+2205",
+  "build": 2205,
+  "runtime": "kittencore/0.10.11 sing-box/v1.14.4-catconnect.9",
+  "package_sha256": "7c773958ded472e1429ab82f1e3b0425381f5808d66f0c211784a8352fd0d02c",
+  "core_sha256": "b02b91a54c6be5cbb1e979e3bd6bf160263a59a682ac96556a76f5bf9d03002a",
+  "upgrade_from": ["bde34f88ab454f2f8d7ee2c24dba2eff94da4371969d05f5c0b45faf3f824af8"]
+}

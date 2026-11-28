@@ -12,8 +12,8 @@ LuCI использует язык из **System → System → Language and Sty
 
 ```sh
 cp /tmp/sota-lab.pem /etc/apk/keys/sota-lab.pem
-apk verify /tmp/sota-gateway-0.1.0-r22.apk /tmp/luci-app-sota-0.1.0-r16.apk
-apk add /tmp/sota-gateway-0.1.0-r22.apk /tmp/luci-app-sota-0.1.0-r16.apk
+apk verify /tmp/sota-gateway-0.1.0-r24.apk /tmp/luci-app-sota-0.1.0-r18.apk
+apk add /tmp/sota-gateway-0.1.0-r24.apk /tmp/luci-app-sota-0.1.0-r18.apk
 /etc/init.d/sota enable
 /etc/init.d/sota start
 /etc/init.d/firewall reload

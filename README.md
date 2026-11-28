@@ -16,6 +16,12 @@ Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota 
 - **Live controls.** The status page measures HTTPS latency through the active tunnel. Select another server and click **Switch server** to reconnect while the gateway and routing policy stay active. Matching IPv4 traffic uses the VPN, exceptions and other destinations use WAN. **Refresh URL lists** checks all saved routes and exceptions, including the official Telegram CIDR feed and separate ChatGPT domain and IPv4/CIDR lists from OpenCCK.
 - **Flash storage.** OpenWrt keeps downloaded lists in RAM. After a reboot, manual rules, uploaded files and bundled lists apply immediately. Custom URL rules take effect once their source is reachable. A service restart keeps the RAM cache.
 
+## Updating the VPN core
+
+Open **Services → Sota Gateway → Connection → Update core** in LuCI, or select **OpenWrt** in the standalone panel and click **Update core**. The version shown is the running engine. With an active tunnel the new engine takes over on the next connection. A stopped tunnel stays stopped.
+
+Enable **Automatically update the core daily** to check the Sota website immediately and after subsequent boots. The router reads the build number and engine checksum from the beginning of the official ARM64 package over HTTPS. A changed engine triggers a download to RAM, verification against the package file list, and checks of ELF architecture and IPC compatibility. The reviewed 1.9.1 package and engine also have pinned SHA-256 digests. Future releases trust the official HTTPS CDN and are independent of GitHub. For Sota Connect 1.9.1 allow about 46 MiB of free temporary space and 52 MiB for the new executable alongside the old one. Check `df -h /tmp /usr/libexec/sota` first. Reinstalling the gateway package restores its bundled engine. API host selection is part of the gateway controller and is updated by installing the gateway package. [Compatibility notes](research/sota-connect-1.9.1.md)
+
 ## Build the OpenWrt packages
 
 The steps below build the gateway and LuCI packages for **Routerich AX3000**, target `mediatek/filogic`, architecture `aarch64_cortex-a53`. Choose the release matching the router's **Status → Overview**. 24.10.8 produces IPK packages. 25.12.6 produces signed APK packages and the public key. [24.10.8 SDK](https://downloads.openwrt.org/releases/24.10.8/targets/mediatek/filogic/) · [25.12.6 SDK](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/)

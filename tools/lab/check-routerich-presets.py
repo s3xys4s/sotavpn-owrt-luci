@@ -46,6 +46,8 @@ assert len(presets) == 2 and {p["url"]: p["kind"] for p in presets} == expected
 for url in expected:
     assert network["sources"].count(url) == 1
     assert url not in network["exceptions"]["sources"]
+core = call("status", {})["core"]
+assert core["core_version"].startswith("kittencore/") and core["update"]["running"] is False
 assert call("latency", {})["status"] == "disconnected"
 assert call("refreshStatus", {})["running"] is False
 print("PASS authenticated LuCI RPC, installed ChatGPT domain and CIDR presets, idle diagnostics and refresh status")
