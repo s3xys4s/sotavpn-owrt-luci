@@ -13,7 +13,7 @@ i=0; until ubus list >/dev/null 2>&1; do i=$((i+1)); test "$i" -lt 20; sleep 1; 
 /usr/libexec/sota/controller -router -state /etc/sota >/tmp/reg-control.log 2>&1 &
 i=0; until [ "$(ubus call sota status 2>/dev/null | jsonfilter -e "@.data.core.core_responding")" = true ]; do i=$((i+1)); test "$i" -lt 25; sleep 1; done
 ubus call sota network | jsonfilter -e "@.data.catalog[0].name" | grep -q YouTube
-ubus call sota network | jsonfilter -e "@.data.exceptions.files[0].name" | grep -q "Sota Connect"
+ubus call sota network | jsonfilter -e "@.data.exceptions.sources[0]" | grep -q "sota-ru.txt"
 test -S /var/run/sota/rpc.sock
 test -z "$(netstat -lnt | grep -E ":(8080|18082) " || :)"
 echo "PASS default LuCI rpcd, core, preset installation, Unix RPC and closed web ports"

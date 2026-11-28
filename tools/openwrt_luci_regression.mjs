@@ -61,7 +61,7 @@ try {
     await nav("network");await until('document.querySelector("#sota-enabled") && document.querySelector("#sota-device").value');
     await nav("lists");await until('document.querySelector("#sota-rules") && document.querySelector("input[type=url]")');
     assert.ok(await run('document.querySelector("label[for=sota-rules]").textContent==='+JSON.stringify(en?"Manual rules":"Ручные правила")));
-    await nav("exceptions");await until('document.querySelector("#sota-exception-rules") && document.querySelector(".sota-file-row")');
+    await nav("exceptions");await until('document.querySelector("#sota-exception-rules") && document.querySelector(".sota-source-row input[type=url]")');
     console.log("PASS LuCI "+lang+" – account HWID, IP, log controls, network, routing lists and exceptions");
   }
   // Use the saved selection on a routing page as well as the status page.

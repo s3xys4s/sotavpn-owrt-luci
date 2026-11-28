@@ -7,7 +7,7 @@
 'require sota.toolbar as toolbar';
 
 var api = {};
-Object.entries({status:[], servers:[], key:['key'], connect:['id','protocol'], disconnect:[], restart:['id','protocol'], diagnostics:[], logs:[]}).forEach(function(entry) {
+Object.entries({status:[], servers:[], key:['key'], connect:['id','protocol'], disconnect:[], restart:['id','protocol'], diagnostics:[], latency:[], logs:[]}).forEach(function(entry) {
 	api[entry[0]] = rpc.declare({object:'sota', method:entry[0], params:entry[1], reject:true, expect:{'':{}}});
 });
 async function call(name, ...args) {
@@ -17,8 +17,8 @@ async function call(name, ...args) {
 }
 return view.extend({
 	handleSave: null, handleSaveApply: null, handleReset: null,
-	load: function() { return language.load(); },
-	render: function(locale) {
+	load: function() { return Promise.all([language.load(),import(language.resource('sota/latency.js'))]); },
+	render: function([locale, latencyModule]) {
 		const t = value => locale.t(value);
 		var server = E('select'), mode = E('select', {}, ['auto','vless','hysteria2'].map(function(value,i) {
 			return E('option',{value:value},t(['Авто','VLESS','Hysteria2'][i]));
@@ -27,9 +27,24 @@ return view.extend({
 		var status = E('p'), account = E('p'), ip = E('p'), logs = E('div', {'aria-live':'off'});
 		var filter = E('select', {change:drawLogs}, ['Все','info','warn','error'].map(function(v) { return E('option',{value:v},locale.level(v)); }));
 		var pause = E('input',{type:'checkbox'}), events = [], busy = false, triedLoading = false, lastState;
-		var go = button('Старт',async function(){await call('connect',Number(server.value),mode.value);});
+		async function connect(method) {
+			await call(method,Number(server.value),mode.value);
+			serverEdited=modeEdited=false;
+		}
+		var go = button('Старт',()=>connect('connect'));
 		var stop = button('Стоп',()=>call('disconnect'));
-		var restart = button('Перезапуск',()=>call('restart',Number(server.value),mode.value));
+		var restart = button('Перезапуск',()=>connect('restart'));
+		const ping=E('output',{id:'sota-latency'},'—');
+		const latency=latencyModule.latencyDisplay(ping,locale,()=>call('latency'));
+		const change=button('Переключить сервер',()=>connect('restart'));
+		let current, modeEdited=false, serverEdited=false;
+		function selection() {
+			change.hidden=!(current?.core.core_state===2 && server.value &&
+				(server.value!==String(current.selected) || mode.value!==current.protocol));
+		}
+		server.onchange=()=>{serverEdited=true;selection();};
+		mode.onchange=()=>{modeEdited=true;selection();};
+		change.hidden=true;
 		function button(title, fn) {
 			return E('button',{'class':'cbi-button',click:async function(ev){
 				ev.preventDefault(); if(busy)return; busy=true;
@@ -54,17 +69,20 @@ return view.extend({
 					catch(e) { ui.addNotification(null,E('p',{},t(e.message)),'error'); }
 				}
 				server.replaceChildren(...list.map(v=>E('option',{value:String(v.id)},v.name)));
-				if(list.some(v=>String(v.id)===previous))server.value=previous;
+				if(s.selected!=null && !list.some(v=>v.id===s.selected))server.add(new Option('#'+s.selected,String(s.selected)));
+				if(serverEdited && list.some(v=>String(v.id)===previous))server.value=previous;
 				else if(s.selected!=null)server.value=String(s.selected);
-				if(lastState===undefined||running)mode.value=s.protocol;
-				if(lastState!==s.core.core_state)ip.textContent='';
+				if(!modeEdited)mode.value=s.protocol||'auto';
+				if(lastState!==s.core.core_state || current?.selected!==s.selected || current?.protocol!==s.protocol)ip.textContent='';
 				lastState=s.core.core_state;
-				server.disabled=mode.disabled=running;
+				current=s;
+				selection();
+				latency(s);
 				go.disabled=running||!server.value;
 				restart.disabled=!server.value;
 				stop.disabled=!running&&!s.provider_session&&!s.want_tunnel&&!s.core.policy_enabled;
 				if(!pause.checked){events=(await call('logs'))||[];drawLogs();}
-			} catch(e){ status.textContent=t('Служба недоступна');go.disabled=restart.disabled=false;stop.disabled=true; }
+			} catch(e){ latency(null);change.hidden=true;status.textContent=t('Служба недоступна');go.disabled=restart.disabled=false;stop.disabled=true; }
 		}
 		var access=button('Ключ подписки',async function(){
 			var k=E('input',{type:'password',autocomplete:'off'});
@@ -79,6 +97,6 @@ return view.extend({
 		return E('div',{},[E('link',{rel:'stylesheet',href:language.resource('sota/routes.css')}),E('h2',{},'Sota Gateway'),toolbar.row(t,[go,stop,restart]),status,account,access,
 			E('p',{},[E('label',{for:'sota-hwid'},t('HWID устройства')),E('br'),hwid]),
 			E('p',{},[E('label',{},[t('Сервер')+' ',server]),' ',button('Обновить серверы',()=>call('servers')),' ',E('label',{},[t('Протокол')+' ',mode])]),
-			probe,ip,E('h3',{},t('Последние события')),E('label',{},[t('Уровень')+' ',filter]),' ',E('label',{},[pause,' '+t('Пауза')]),logs]);
+			change,E('p',{},[t('Пинг через VPN (HTTPS до 1.1.1.1)')+' · ',ping]),probe,ip,E('h3',{},t('Последние события')),E('label',{},[t('Уровень')+' ',filter]),' ',E('label',{},[pause,' '+t('Пауза')]),logs]);
 	}
 });

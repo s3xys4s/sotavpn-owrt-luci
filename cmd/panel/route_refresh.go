@@ -8,6 +8,13 @@ import (
 	"time"
 )
 
+type refreshReport struct {
+	Running bool   `json:"running"`
+	Checked int    `json:"checked"`
+	Failed  int    `json:"failed"`
+	Error   string `json:"error,omitempty"`
+}
+
 func (r *routerControl) scheduleRefresh(minutes int) {
 	// Callers hold app.mu. Coalesce successive edits to the interval.
 	select {
@@ -18,23 +25,45 @@ func (r *routerControl) scheduleRefresh(minutes int) {
 }
 
 func (a *app) runListRefresh(ctx context.Context) {
-	// Use the saved rules immediately at boot and check their sources shortly after.
-	timer := time.NewTimer(time.Minute)
+	// Fetch custom URLs missing after a cold boot immediately. Retrying one
+	// unavailable URL must not shorten the interval for healthy sources.
+	fullAt := time.Now().Add(time.Minute)
+	timer := time.NewTimer(0)
 	defer timer.Stop()
 	for {
+		manual := false
 		select {
 		case <-ctx.Done():
 			return
 		case delay := <-a.router.schedule:
-			timer.Reset(delay)
+			fullAt = time.Now().Add(delay)
+			timer.Reset(0)
+			continue
+		case <-a.router.manualRefresh:
+			manual = true
 		case <-timer.C:
-			timer.Reset(a.refreshLists(ctx))
 		}
+		pendingOnly := !manual && time.Now().Before(fullAt)
+		var report refreshReport
+		interval, pending := a.refreshLists(ctx, pendingOnly, &report)
+		if manual {
+			a.mu.Lock()
+			a.router.lastRefresh = report
+			a.mu.Unlock()
+		}
+		if !pendingOnly {
+			fullAt = time.Now().Add(interval)
+		}
+		delay := time.Until(fullAt)
+		if pending {
+			delay = min(delay, time.Minute)
+		}
+		timer.Reset(delay)
 	}
 }
 
 // A failed source keeps its last valid copy while other sources can advance.
-func refreshSources(ctx context.Context, client *http.Client, old []sourceList) ([]sourceList, []error) {
+func refreshSources(ctx context.Context, client *http.Client, old []sourceList, pendingOnly bool) ([]sourceList, []error) {
 	next := slices.Clone(old)
 	total := 0
 	for _, list := range old {
@@ -42,6 +71,9 @@ func refreshSources(ctx context.Context, client *http.Client, old []sourceList) 
 	}
 	var failures []error
 	for i, list := range old {
+		if pendingOnly && !list.pending {
+			continue
+		}
 		if ctx.Err() != nil {
 			break
 		}
@@ -55,12 +87,13 @@ func refreshSources(ctx context.Context, client *http.Client, old []sourceList) 
 			continue
 		}
 		next[i].Text = body
+		next[i].pending = false
 		total = size
 	}
 	return next, failures
 }
 
-func (a *app) refreshLists(ctx context.Context) time.Duration {
+func (a *app) refreshLists(ctx context.Context, pendingOnly bool, report *refreshReport) (time.Duration, bool) {
 	a.mu.Lock()
 	snapshot, err := getNetwork()
 	if err != nil {
@@ -68,29 +101,34 @@ func (a *app) refreshLists(ctx context.Context) time.Duration {
 	}
 	a.mu.Unlock()
 	if err != nil {
-		return time.Minute
+		report.Error = err.Error()
+		return time.Minute, true
 	}
 	delay := time.Duration(snapshot.RefreshMinutes) * time.Minute
 	if len(snapshot.document.Lists)+len(snapshot.document.Exceptions.Lists) == 0 {
-		return delay
+		return delay, false
 	}
 
 	// Downloads run outside the RPC lock so even an offline host cannot block
 	// status or edits. Discard the result if the configuration changed meanwhile.
-	lists, failures := refreshSources(ctx, listClient, snapshot.document.Lists)
-	exclusions, exFailures := refreshSources(ctx, listClient, snapshot.document.Exceptions.Lists)
+	lists, failures := refreshSources(ctx, listClient, snapshot.document.Lists, pendingOnly)
+	exclusions, exFailures := refreshSources(ctx, listClient, snapshot.document.Exceptions.Lists, pendingOnly)
+	report.Checked = len(lists) + len(exclusions)
+	report.Failed = len(failures) + len(exFailures)
 	if ctx.Err() != nil {
-		return delay
+		return delay, false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	current, err := getNetwork()
 	if err != nil {
 		a.record("warn", "Автообновление списков: "+err.Error())
-		return time.Minute
+		report.Error = err.Error()
+		return time.Minute, true
 	}
 	if current.Revision != snapshot.Revision || current.storedHash != snapshot.storedHash {
-		return time.Duration(current.RefreshMinutes) * time.Minute
+		report.Error = "Настройки изменились во время обновления"
+		return time.Duration(current.RefreshMinutes) * time.Minute, true
 	}
 	for _, failure := range failures {
 		a.record("warn", "Автообновление списков: "+failure.Error())
@@ -99,14 +137,21 @@ func (a *app) refreshLists(ctx context.Context) time.Duration {
 		a.record("warn", "Автообновление списков: Исключения: "+failure.Error())
 	}
 	if !slices.Equal(lists, current.document.Lists) || !slices.Equal(exclusions, current.document.Exceptions.Lists) {
-		next := current
-		next.document.Lists = lists
-		next.document.Exceptions.Lists = exclusions
-		if _, err := commitNetwork(current, next, current.Enabled); err != nil {
+		next := current.document
+		next.Lists = lists
+		next.Exceptions.Lists = exclusions
+		var apply func() error
+		if current.Enabled {
+			apply = applyNetwork
+		}
+		if err := applyRouteCache(cachePath(current.storedHash), current.document, next, apply); err != nil {
 			a.record("error", "Автообновление списков: "+err.Error())
+			report.Error = err.Error()
+			return delay, true
 		} else {
 			a.record("info", "Списки по ссылкам обновлены")
 		}
 	}
-	return delay
+	missing := func(list sourceList) bool { return list.pending }
+	return delay, slices.ContainsFunc(lists, missing) || slices.ContainsFunc(exclusions, missing)
 }

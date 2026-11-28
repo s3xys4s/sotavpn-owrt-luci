@@ -13,8 +13,10 @@
 <div id="status-page">
 <div class="cards"><section class="card"><div class="card-head"><h2 data-i18n>Подключение</h2><span id="core" class="pill" data-i18n>Проверка ядра…</span></div>
 <p id="connection" class="large" data-i18n>Получаем состояние…</p>
+<p><span data-i18n>Пинг через VPN (HTTPS до 1.1.1.1)</span> · <output id="latency">—</output></p>
 <div class="fields"><label for="server" data-i18n>Сервер Sota</label><div class="row"><select id="server"><option value="" data-i18n>Выберите сервер</option></select><button id="refresh" class="secondary" title="Загрузить серверы" data-i18n-title data-i18n>Обновить</button></div></div>
 <div class="fields"><label for="protocol" data-i18n>Протокол</label><select id="protocol"><option value="auto" data-i18n>Авто</option><option value="vless">VLESS</option><option value="hysteria2">Hysteria2</option><option data-import value="vmess">VMess</option><option data-import value="trojan">Trojan</option><option data-import value="shadowsocks">Shadowsocks</option><option data-import value="tuic">TUIC</option></select></div>
+<div><button id="switch-server" type="button" class="primary" hidden data-i18n>Переключить сервер</button></div>
 <div class="fields"><label for="hwid" data-i18n>HWID устройства</label><input id="hwid" type="text" dir="ltr" disabled></div>
 </section>
 <section class="card diag"><div class="card-head"><h2 data-i18n>Проверка IP</h2><span class="pill">IPv4 · HTTPS</span></div>

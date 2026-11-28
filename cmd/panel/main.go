@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -26,15 +27,18 @@ type app struct {
 	mu                           sync.Mutex
 	cfg                          settings
 	file, envKey, origin, socket string
+	sessionClosedFile            string
+	savedSettings                []byte
 	servers                      []location
 	router                       *routerControl
 	events                       []event
 }
 type rpcRequest struct {
-	Version string `json:"jsonrpc"`
-	ID      int64  `json:"id"`
-	Method  string `json:"method"`
-	Params  struct {
+	validatedServers []location // preflight result for a live switch
+	Version          string     `json:"jsonrpc"`
+	ID               int64      `json:"id"`
+	Method           string     `json:"method"`
+	Params           struct {
 		Offset   int              `json:"offset"`
 		Transfer string           `json:"transfer"`
 		Revision string           `json:"revision"`
@@ -48,8 +52,11 @@ type rpcRequest struct {
 	} `json:"params"`
 }
 
-func (a *app) closeProvider(ctx context.Context) error {
+func (a *app) closeProvider(ctx context.Context, forReconnect bool) error {
 	if !a.cfg.ProviderSession {
+		if !forReconnect && a.sessionClosedFile != "" {
+			return a.save(a.cfg)
+		}
 		return nil
 	}
 	if _, err := a.provider(ctx, "/connection/disconnect", a.key()); err != nil {
@@ -57,11 +64,14 @@ func (a *app) closeProvider(ctx context.Context) error {
 	}
 	next := a.cfg
 	next.ProviderSession = false
-	return a.save(next)
+	// Keep the crash-recovery flag armed during reconnects. Within this
+	// boot the tmpfs marker records that the previous reservation was closed.
+	arm := a.sessionClosedFile != "" && forReconnect && a.wantsTunnel()
+	return a.saveSettings(next, arm)
 }
 
 func (a *app) failedConnect(ctx context.Context, cause error) error {
-	if err := a.closeProvider(context.WithoutCancel(ctx)); err != nil {
+	if err := a.closeProvider(context.WithoutCancel(ctx), true); err != nil {
 		return fmt.Errorf("%w. Не удалось закрыть сессию Sota: %v", cause, err)
 	}
 	return cause
@@ -108,6 +118,9 @@ func (a *app) control(op string, p json.RawMessage) (json.RawMessage, error) {
 	return v.Result, nil
 }
 func (a *app) call(ctx context.Context, q rpcRequest) (result any, callErr error) {
+	if q.Method == "diagnostics.latency" {
+		return a.control("latency", nil)
+	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return a.callLocked(ctx, q)
@@ -116,6 +129,15 @@ func (a *app) call(ctx context.Context, q rpcRequest) (result any, callErr error
 func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr error) {
 	defer func() { a.logAction(q.Method, callErr) }()
 	switch q.Method {
+	case "network.refresh", "network.refreshStatus":
+		if a.router == nil {
+			return nil, errors.New("Настройки сети доступны в OpenWrt")
+		}
+		if q.Method == "network.refresh" && !a.router.lastRefresh.Running {
+			a.router.lastRefresh = refreshReport{Running: true}
+			a.router.manualRefresh <- struct{}{}
+		}
+		return a.router.lastRefresh, nil
 	case "network.readpart", "network.writepart":
 		if a.router == nil {
 			return nil, errors.New("Настройки сети доступны в OpenWrt")
@@ -192,6 +214,45 @@ func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr
 		}
 		return true, nil
 	case "tunnel.restart":
+		previousID, previousMode := a.cfg.Selected, a.cfg.Protocol
+		if a.router != nil && q.Params.ID != nil && *q.Params.ID == 0 {
+			q.Params.ID, q.Params.Protocol = previousID, previousMode
+		}
+		changing := (q.Params.ID == nil) != (previousID == nil) ||
+			(q.Params.ID != nil && previousID != nil && *q.Params.ID != *previousID)
+		if q.Params.Protocol == "" {
+			q.Params.Protocol = profile.Auto
+		}
+		if q.Params.Protocol != profile.Auto && !profile.Transport(q.Params.Protocol) {
+			return nil, errors.New("Неизвестный протокол")
+		}
+		changing = changing || q.Params.Protocol != previousMode
+		wasActive := a.wantsTunnel() || a.cfg.ProviderSession
+		if !wasActive && a.router == nil {
+			if st, err := a.control("status", nil); err == nil {
+				wasActive = !coreIdle(st)
+			}
+		}
+		if wasActive {
+			if q.Params.ID != nil {
+				list, err := a.locations(ctx, a.key())
+				if err != nil {
+					return nil, err
+				}
+				if !hasLocation(list, *q.Params.ID) {
+					return nil, errors.New("Выбранный сервер отсутствует в списке Sota")
+				}
+				q.validatedServers = list
+			} else {
+				raw, err := os.ReadFile(a.file + ".profile")
+				if err != nil {
+					return nil, errors.New("Выберите сервер или импортируйте профиль")
+				}
+				if _, err := tunnelProfile(raw, q.Params.Protocol); err != nil {
+					return nil, err
+				}
+			}
+		}
 		if a.router != nil {
 			if serviceStopping() {
 				return nil, errors.New("Служба останавливается")
@@ -203,7 +264,19 @@ func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr
 			return nil, err
 		}
 		q.Method = "tunnel.connect"
-		return a.callLocked(ctx, q)
+		result, err := a.callLocked(ctx, q)
+		if err != nil && wasActive && changing {
+			q.Params.ID, q.Params.Protocol = previousID, previousMode
+			recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 35*time.Second)
+			defer cancel()
+			if _, restoreErr := a.callLocked(recovery, q); restoreErr != nil {
+				next := a.cfg
+				next.Selected, next.Protocol = previousID, previousMode
+				return nil, errors.Join(err, restoreErr, a.save(next))
+			}
+			return nil, fmt.Errorf("%w. Предыдущее подключение восстановлено", err)
+		}
+		return result, err
 	case "tunnel.connect":
 		if a.router != nil && serviceStopping() {
 			return nil, errors.New("Служба останавливается")
@@ -230,23 +303,19 @@ func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr
 		}
 		// An older release or a failed network request can leave a remote
 		// reservation with an idle local core. Close it before starting again.
-		if e = a.closeProvider(ctx); e != nil {
+		if e = a.closeProvider(ctx, true); e != nil {
 			return nil, fmt.Errorf("Не удалось закрыть предыдущую сессию Sota: %w", e)
 		}
 		var p json.RawMessage
 		if q.Params.ID != nil {
-			list, e := a.locations(ctx, a.key())
-			if e != nil {
-				return nil, e
-			}
-			found := false
-			for _, item := range list {
-				if item.ID == *q.Params.ID {
-					found = true
-					break
+			list := q.validatedServers
+			if list == nil {
+				list, e = a.locations(ctx, a.key())
+				if e != nil {
+					return nil, e
 				}
 			}
-			if !found {
+			if !hasLocation(list, *q.Params.ID) {
 				return nil, errors.New("Выбранный сервер отсутствует в списке Sota")
 			}
 			a.servers = list
@@ -308,7 +377,7 @@ func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr
 		if e != nil {
 			return nil, e
 		}
-		if e = a.closeProvider(ctx); e != nil {
+		if e = a.closeProvider(ctx, false); e != nil {
 			return nil, fmt.Errorf("Локальный туннель остановлен. %w", e)
 		}
 		return s, nil
@@ -323,6 +392,10 @@ func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr
 		return nil, errors.New("Неизвестный метод")
 	}
 }
+func hasLocation(list []location, id int64) bool {
+	return slices.ContainsFunc(list, func(item location) bool { return item.ID == id })
+}
+
 func (a *app) handler(api, web bool) http.Handler {
 	web = web && standaloneAvailable
 	files, _ := fs.Sub(assets, "web")
@@ -347,7 +420,7 @@ func (a *app) handler(api, web bool) http.Handler {
 			return
 		}
 		if r.URL.Path != "/rpc" {
-			if !web || (r.Method != "GET" && r.Method != "HEAD") || (r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/routing.js" && r.URL.Path != "/i18n.js" && r.URL.Path != "/messages.json" && r.URL.Path != "/app.css") {
+			if !web || (r.Method != "GET" && r.Method != "HEAD") || (r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/routing.js" && r.URL.Path != "/latency.js" && r.URL.Path != "/i18n.js" && r.URL.Path != "/messages.json" && r.URL.Path != "/app.css") {
 				http.NotFound(w, r)
 				return
 			}
@@ -434,6 +507,9 @@ func start() error {
 		return nil
 	}
 	a := &app{file: filepath.Join(*dir, "settings.json"), origin: providerOrigin, socket: "/run/sota-lab/control.sock"}
+	if *router {
+		a.sessionClosedFile = routeRuntime + "provider-closed"
+	}
 	key, k := os.LookupEnv("SOTA_ACCESS_KEY")
 	file, f := os.LookupEnv("SOTA_ACCESS_KEY_FILE")
 	if k && f {

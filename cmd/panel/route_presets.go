@@ -12,10 +12,13 @@ import (
 var bundledRules embed.FS
 
 type servicePreset struct {
-	Name string `json:"name"`
-	Kind string `json:"kind"`
-	URL  string `json:"url"`
+	Name         string `json:"name"`
+	Kind         string `json:"kind"`
+	URL          string `json:"url"`
+	versionAdded int
 }
+
+const currentPresetVersion = 2
 
 var servicePresets, presetSeeds = buildPresetCatalog()
 
@@ -26,18 +29,28 @@ var russianRules string
 
 var russianFile = storedRuleFile{Name: russianName, Text: russianRules}
 
+var russianPreset = servicePreset{Name: "Российские сайты", Kind: "mixed", URL: "https://raw.githubusercontent.com/s3xys4s/sotavpn-owrt-luci/master/cmd/panel/presets/sota-ru.txt"}
+var telegramPreset = servicePreset{Name: "Telegram", Kind: "cidr4", URL: "https://core.telegram.org/resources/cidr.txt", versionAdded: 1}
+
+//go:embed presets/telegram.txt
+var telegramRules string
+
 func buildPresetCatalog() ([]servicePreset, map[string]sourceList) {
 	var catalog []servicePreset
 	seeds := make(map[string]sourceList)
-	for _, p := range []struct{ id, name, query string }{
-		{"youtube", "YouTube", "site=youtube.com"},
-		{"discord", "Discord", "group=discord"},
-		{"meta", "Meta", "site=facebook.com&site=messenger.com&site=whatsapp.com"},
-		{"instagram", "Instagram", "site=instagram.com"},
-		{"twitter", "Twitter / X", "site=x.com"},
+	for _, p := range []struct {
+		id, name, query string
+		versionAdded    int
+	}{
+		{"youtube", "YouTube", "site=youtube.com", 0},
+		{"discord", "Discord", "group=discord", 0},
+		{"meta", "Meta", "site=facebook.com&site=messenger.com&site=whatsapp.com", 0},
+		{"instagram", "Instagram", "site=instagram.com", 0},
+		{"twitter", "Twitter / X", "site=x.com", 0},
+		{"chatgpt", "ChatGPT", "site=chatgpt.com", 2},
 	} {
 		for _, kind := range []string{"domains", "cidr4"} {
-			item := servicePreset{Name: p.name, Kind: kind, URL: "https://iplist.opencck.org/?format=text&data=" + kind + "&" + p.query}
+			item := servicePreset{Name: p.name, Kind: kind, URL: "https://iplist.opencck.org/?format=text&data=" + kind + "&" + p.query, versionAdded: p.versionAdded}
 			data, err := bundledRules.ReadFile("presets/" + p.id + "-" + kind + ".txt")
 			if err != nil {
 				panic(err)
@@ -46,6 +59,9 @@ func buildPresetCatalog() ([]servicePreset, map[string]sourceList) {
 			catalog = append(catalog, item)
 		}
 	}
+	catalog = append(catalog, telegramPreset)
+	seeds[telegramPreset.URL] = sourceList{URL: telegramPreset.URL, Text: telegramRules}
+	seeds[russianPreset.URL] = sourceList{URL: russianPreset.URL, Text: russianRules}
 	return catalog, seeds
 }
 
@@ -104,24 +120,42 @@ func prepareExceptions(ctx context.Context, input *exceptionSettings, old stored
 
 func installRouteDefaults() error {
 	n, err := getNetwork()
-	if err != nil || n.document.DefaultsInstalled {
+	if err != nil || n.document.PresetVersion >= currentPresetVersion && n.ruleFormat == "3" {
 		return err
 	}
 	oldHash := n.storedHash
-	for _, preset := range servicePresets {
-		if !slices.Contains(n.Sources, preset.URL) {
-			n.document.Lists = append(n.document.Lists, presetSeeds[preset.URL])
-		}
-	}
-	if !slices.Contains(n.document.Exceptions.Files, russianFile) {
-		n.document.Exceptions.Files = append(n.document.Exceptions.Files, russianFile)
-	}
-	n.document.DefaultsInstalled = true
+	upgradePresets(&n.document)
 	if err := persistNetwork(&n); err != nil {
 		return err
 	}
 	if oldHash != "" && oldHash != n.storedHash {
 		os.Remove(routeListFile + "." + oldHash)
+		os.Remove(cachePath(oldHash))
 	}
 	return nil
+}
+
+func upgradePresets(doc *routeDocument) {
+	if doc.PresetVersion >= currentPresetVersion {
+		return
+	}
+	add := func(rows *[]sourceList, p servicePreset) {
+		if !slices.ContainsFunc(*rows, func(row sourceList) bool { return row.URL == p.URL }) {
+			*rows = append(*rows, presetSeeds[p.URL])
+		}
+	}
+	for _, preset := range servicePresets {
+		if !doc.DefaultsInstalled || preset.versionAdded > doc.PresetVersion {
+			add(&doc.Lists, preset)
+		}
+	}
+	if !doc.DefaultsInstalled {
+		add(&doc.Exceptions.Lists, russianPreset)
+	}
+	if doc.PresetVersion < 1 && slices.Contains(doc.Exceptions.Files, russianFile) {
+		doc.Exceptions.Files = slices.DeleteFunc(doc.Exceptions.Files, func(f storedRuleFile) bool { return f == russianFile })
+		add(&doc.Exceptions.Lists, russianPreset)
+	}
+	doc.DefaultsInstalled = true
+	doc.PresetVersion = currentPresetVersion
 }

@@ -12,12 +12,15 @@ try {
   page.on("pageerror", error => errors.push(error.message));
   const state = {
     hwid: "a".repeat(64), has_key: true, selected: 7, protocol: "auto",
-    servers: [{ id: 7, name: "Local fixture" }],
+    servers: [{ id: 7, name: "Local fixture" },{ id: 8, name: "Second fixture" }],
     core: { core_responding: true, core_state: 0, policy_enabled: false }
   };
+  const chatgpt = ["domains", "cidr4"].map(kind => ({
+    name: "ChatGPT", kind, url: "https://iplist.opencck.org/?format=text&data=" + kind + "&site=chatgpt.com"
+  }));
   let network = {
     revision: "1", enabled: false, device: "br-lan", dns: "1.1.1.1", doh_url: "", direction: "vpn",
-    rules: "", sources: [], files: [], refresh_minutes: 360, catalog: [],
+    rules: "", sources: chatgpt.map(p => p.url), files: [], refresh_minutes: 360, catalog: chatgpt,
     exceptions: { rules: "", sources: [], files: [] }
   };
   const actions = [];
@@ -29,6 +32,9 @@ try {
       case "status": result = state; break;
       case "logs": result = ["info", "warn"].map(level => ({ level, time: "2026-01-01T12:00:00Z", message: level })); break;
       case "network.get": result = network; break;
+      case "diagnostics.latency": result = {latency_ms:37}; break;
+      case "network.refresh": result = {running:true}; break;
+      case "network.refreshStatus": result = {running:false,checked:2,failed:1}; break;
       case "network.writepart": {
         assert.equal(params.offset, upload.length);
         assert.equal(params.transfer, params.offset ? "fixture-transfer" : "");
@@ -51,6 +57,7 @@ try {
         state.core.core_state = method === "tunnel.disconnect" ? 0 : 2;
         state.core.policy_enabled = state.want_tunnel = state.core.core_state === 2;
         if (params.protocol) state.protocol = params.protocol;
+        if (params.id) state.selected = params.id;
         result = true;
         break;
       default: errors.push("Unexpected RPC: " + method);
@@ -75,6 +82,9 @@ try {
   await page.locator("#protocol").selectOption("hysteria2");
   await page.locator("#connect").click();
   await page.locator("#restart").click();
+  await page.waitForFunction(() => document.querySelector("#latency").textContent === "37 ms");
+  await page.locator("#server").selectOption("8");
+  await page.getByRole("button",{name:"Switch server"}).click();
   await page.locator("#checkip").click();
   await page.waitForFunction(() => document.querySelector("#tunnel").textContent === "198.51.100.1");
   assert.equal(await page.locator("#wan").textContent(), "192.0.2.1");
@@ -82,7 +92,7 @@ try {
   await page.waitForFunction(() => !document.querySelector("#connect").disabled);
   assert.deepEqual(actions, [
     ["tunnel.connect", { id: 7, protocol: "hysteria2" }],
-    ["tunnel.restart", { id: 7, protocol: "hysteria2" }], ["tunnel.disconnect", {}]
+    ["tunnel.restart", { id: 7, protocol: "hysteria2" }], ["tunnel.restart", { id: 8, protocol: "hysteria2" }], ["tunnel.disconnect", {}]
   ]);
   await page.locator("#level").selectOption("warn");
   assert.equal(await page.locator("#events .severity-warn").count(), 1);
@@ -101,8 +111,22 @@ try {
   const listURL = "https://lists.example/routes.txt";
   const fileText = "#" + "x".repeat(15000) + "\n203.0.113.7/32";
   await edit("lists", "#sota-rules", "198.51.100.0/24\n*.example.org", async form => {
+    assert.equal(await form.locator("#sota-direction").count(),0);
+    for (const preset of chatgpt) {
+      const caption = "ChatGPT · " + (preset.kind === "domains" ? "Domains" : "IPv4 / CIDR");
+      const row = form.locator(".sota-source-row").filter({ hasText: caption });
+      assert.equal(await row.locator("input").inputValue(), preset.url);
+      await row.getByRole("button").click();
+      const restore = form.getByRole("button", {name: "Restore " + caption, exact: true});
+      await restore.click();
+      assert.equal(await row.locator("input").inputValue(), preset.url);
+      assert.equal(await restore.count(), 0);
+    }
+    await form.getByRole("button",{name:"Refresh URL lists"}).click();
+    await form.getByText("URLs checked: 2 · Errors: 1").waitFor();
+    assert.ok((await form.locator("#sota-rules").inputValue()).includes("*.example.org"));
     await form.getByRole("button", { name: "+ Add list", exact: true }).click();
-    await form.locator("input[type=url]").fill(listURL);
+    await form.locator("input[type=url]").last().fill(listURL);
     await form.locator(".sota-files input[type=file]").setInputFiles({
       name: "ci.txt", mimeType: "text/plain", buffer: Buffer.from(fileText)
     });
@@ -111,7 +135,7 @@ try {
   await edit("exceptions", "#sota-exception-rules", "direct.example.org");
   assert.equal(network.doh_url, "https://resolver.example/dns-query");
   assert.equal(network.rules, "198.51.100.0/24\n*.example.org");
-  assert.deepEqual(network.sources, [listURL]);
+  assert.deepEqual(network.sources, [...chatgpt.map(p => p.url), listURL]);
   assert.equal(network.files[0].text, fileText);
   assert.ok(receivedContinuation);
   assert.equal(network.exceptions.rules, "direct.example.org");

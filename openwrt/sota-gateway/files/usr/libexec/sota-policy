@@ -48,12 +48,6 @@ elements() {
 clients=$(elements "$(uci -q get sota.main.clients || :)")
 bypass=$(elements "$(uci -q get sota.main.bypass || :)")
 /usr/libexec/sota/controller -compile-routes
-direction=$(uci -q get sota.main.list_direction || echo wan)
-case "$direction" in
- wan) list_action=return; default_action="meta mark set $mark";;
- vpn) list_action="meta mark set $mark return"; default_action=return;;
- *) exit 2;;
-esac
 fingerprint=$(sha256sum /var/run/sota/list.dns /var/run/sota/bypass.dns | sha256sum | cut -d' ' -f1)
 reset_domains=''
 [ "$(cat /var/run/sota/domain-hash 2>/dev/null || :)" = "$fingerprint" ] || reset_domains='flush set inet sota_guard resolved
@@ -80,9 +74,8 @@ table inet sota_guard {
    iifname "$dev" ip saddr @clients meta l4proto { udp,tcp } th dport 53 meta mark set $mark return
    iifname "$dev" ip saddr @clients ip daddr @bypass return
    iifname "$dev" ip saddr @clients ip daddr @bypass_resolved return
-   iifname "$dev" ip saddr @clients ip daddr @listed $list_action
-   iifname "$dev" ip saddr @clients ip daddr @resolved $list_action
-   iifname "$dev" ip saddr @clients $default_action
+   iifname "$dev" ip saddr @clients ip daddr @listed meta mark set $mark return
+   iifname "$dev" ip saddr @clients ip daddr @resolved meta mark set $mark return
  }
  chain dns_redirect { type nat hook prerouting priority -101; policy accept;
    meta mark $mark meta l4proto { udp,tcp } th dport 53 redirect to :1053

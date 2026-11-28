@@ -15,4 +15,5 @@ for view in status lists exceptions network; do
   grep -q "sota/$view" "$page"
   curl --noproxy '*' -fsS "$origin/luci-static/resources/view/sota/$view.js" >/dev/null
 done
+python3 "$(dirname "$0")/check-routerich-presets.py" "$origin" "$jar"
 echo 'PASS stock uhttpd served four authenticated LuCI routes and JavaScript views'

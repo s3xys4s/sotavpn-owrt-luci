@@ -17,7 +17,7 @@ for package in sota-gateway luci-app-sota; do
 	mkdir -p "$dest"
 	cp -R "openwrt/$package/." "$dest/"
 done
-cp cmd/panel/web/routing.js cmd/panel/web/i18n.js cmd/panel/web/messages.json "$sdk/package/luci-app-sota/"
+cp cmd/panel/web/routing.js cmd/panel/web/i18n.js cmd/panel/web/latency.js cmd/panel/web/messages.json "$sdk/package/luci-app-sota/"
 mkdir -p "$sdk/package/sota-gateway/artifacts"
 install -m 0644 build/arm64/kittend "$sdk/package/sota-gateway/artifacts/kittend"
 install -m 0644 "$controller" "$sdk/package/sota-gateway/artifacts/panel"
