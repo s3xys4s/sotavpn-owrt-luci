@@ -93,10 +93,10 @@ func TestCorePackageDigestAndIdempotentRequest(t *testing.T) {
 	t.Cleanup(func() { updateClient = saved })
 	const content = "package fixture"
 	updateClient = &http.Client{Transport: fixtureUpdateTransport(func(r *http.Request) (*http.Response, error) {
-		if r.URL.String() != coreCDN || len(r.Header) != 0 {
+		if r.URL.String() != coreCDN || len(r.Header) != 1 || r.Header.Get("Range") == "" {
 			t.Fatal("unexpected source or credential header")
 		}
-		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(content)), Header: http.Header{}}, nil
+		return &http.Response{StatusCode: 200, ContentLength: int64(len(content)), Body: io.NopCloser(strings.NewReader(content)), Header: http.Header{}}, nil
 	})}
 	for _, tc := range []struct {
 		digest string
@@ -112,5 +112,46 @@ func TestCorePackageDigestAndIdempotentRequest(t *testing.T) {
 	result, err := a.startCoreUpdate()
 	if err != nil || !result.(coreUpdateReport).Running {
 		t.Fatal("failed to coalesce running update")
+	}
+}
+
+func TestResumeCDNTransfer(t *testing.T) {
+	saved := updateClient
+	t.Cleanup(func() { updateClient = saved })
+	for _, changed := range []bool{false, true} {
+		calls := 0
+		updateClient = &http.Client{Transport: fixtureUpdateTransport(func(r *http.Request) (*http.Response, error) {
+			calls++
+			hdr := make(http.Header)
+			hdr.Set("ETag", `"v1"`)
+			length, body := int64(6), "abc"
+			if calls == 1 {
+				hdr.Set("Content-Range", "bytes 0-5/6")
+			} else {
+				if r.Header.Get("Range") != "bytes=3-5" || r.Header.Get("If-Range") != `"v1"` {
+					t.Fatal("incorrect resume headers", r.Header)
+				}
+				hdr.Set("Content-Range", "bytes 3-5/6")
+				if changed {
+					hdr.Set("ETag", `"v2"`)
+				}
+				length, body = 3, "def"
+			}
+			return &http.Response{StatusCode: 206, ContentLength: length, Header: hdr, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})}
+		var transfer coreTransfer
+		var out bytes.Buffer
+		retry, err := transfer.readChunk(context.Background(), &out)
+		if !retry || err == nil || transfer.offset != 3 {
+			t.Fatal("failed to detect interrupted transfer", err)
+		}
+		_, err = transfer.readChunk(context.Background(), &out)
+		if changed {
+			if err == nil || out.String() != "abc" {
+				t.Fatal("mixed CDN versions")
+			}
+		} else if err != nil || out.String() != "abcdef" || transfer.offset != 6 {
+			t.Fatal("resume failed", err)
+		}
 	}
 }
