@@ -7,7 +7,8 @@ import urllib.request
 
 origin, cookies = sys.argv[1:]
 jar = http.cookiejar.MozillaCookieJar(cookies)
-jar.load(ignore_discard=True)
+# curl writes expiry 0 for session cookies. The live rpcd session enforces expiry.
+jar.load(ignore_discard=True, ignore_expires=True)
 session = next(c.value for c in jar if c.name in ("sysauth_http", "sysauth"))
 
 
