@@ -1,9 +1,11 @@
 """Exercise a full reboot of the dedicated QEMU router/client pair, using their existing disks."""
+import http.server
 import json
 import subprocess
+import threading
 import time
 
-from openwrt_regression import client, client_python, connected, exits, lab, retry, router, rpc, ssh, test
+from openwrt_regression import ListHandler, client, client_python, connected, element, exits, lab, retry, router, rpc, ssh, test
 
 
 def boot_id():
@@ -54,6 +56,43 @@ def ordinary_lan(wan):
     retry(check, 35)
 
 
+def reboot_with_url_lists(selected, mode):
+    original = rpc("network.get")
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), ListHandler) as server:
+        base = f"http://10.0.2.2:{server.server_port}"
+        server.entries = {"/vpn": "198.51.100.201", "/wan": "198.51.100.202"}
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        exceptions = original["exceptions"]
+        edited = {**original, "sources": [*(original["sources"] or []), base+"/vpn"],
+                  "files": [*(original["files"] or []), {"name":"volatile-test.txt", "text":"198.51.100.203"}],
+                  "exceptions": {**exceptions, "sources":[*(exceptions.get("sources") or []), base+"/wan"],
+                                 "rules": exceptions["rules"]+"\n198.51.100.204"}}
+        try:
+            rpc("network.set", network=edited)
+            assert element("listed","198.51.100.201") and element("bypass","198.51.100.202")
+            server.entries = {}
+            ssh(router, "/etc/init.d/sota restart")
+            active(selected, mode)
+            test(element("listed","198.51.100.201") and element("bypass","198.51.100.202"),
+                 "service restart keeps downloaded routes and exceptions while source is offline")
+            reboot_pair()
+            active(selected, mode)
+            test(not element("listed","198.51.100.201") and not element("bypass","198.51.100.202")
+                 and element("listed","198.51.100.203") and element("bypass","198.51.100.204"),
+                 "cold boot discards URL bodies and immediately applies uploaded and manual rules")
+            server.entries = {"/vpn": "198.51.100.205", "/wan": "198.51.100.206"}
+            def recovered():
+                assert element("listed","198.51.100.205") and element("bypass","198.51.100.206")
+            retry(recovered, 180)
+            test(True, "cold boot retries custom URLs and applies both lists after the source returns")
+        finally:
+            # The API treats null as "preserve existing rows" on edits.
+            original["exceptions"]["sources"] = original["exceptions"].get("sources") or []
+            original["revision"] = rpc("network.get")["revision"]
+            rpc("network.set", network=original)
+            server.shutdown()
+
+
 def main():
     starting = rpc("status")
     assert starting["core"]["core_state"] == 2 and starting["want_tunnel"]
@@ -66,8 +105,7 @@ def main():
     ssh(router, "/etc/init.d/sota start")
     active(selected, mode)
     test(True, "starting procd reconnects the saved server and transport")
-    reboot_pair()
-    active(selected, mode)
+    reboot_with_url_lists(selected, mode)
     test(True, "active tunnel automatically returns after a full OpenWrt reboot")
     rpc("tunnel.disconnect")
     ordinary_lan(wan)

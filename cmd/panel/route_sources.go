@@ -17,11 +17,13 @@ import (
 )
 
 type sourceList struct {
-	URL  string `json:"url"`
-	Text string `json:"text"`
+	URL     string `json:"url"`
+	Text    string `json:"text,omitempty"`
+	pending bool   // custom URL awaiting its first successful fetch this boot
 }
 
 type routeDocument struct {
+	PresetVersion     int              `json:"preset_version,omitempty"`
 	DefaultsInstalled bool             `json:"defaults_installed,omitempty"`
 	Exceptions        storedExceptions `json:"exceptions,omitempty"`
 	Manual            string           `json:"manual"`
@@ -85,7 +87,7 @@ func downloadList(ctx context.Context, client *http.Client, address string) (str
 		return "", errors.New("ожидается текст в UTF-8")
 	}
 	body := string(b)
-	list, err := parseEntries(body)
+	list, err := parseSourceEntries(body)
 	if err != nil {
 		return "", err
 	}
@@ -95,6 +97,22 @@ func downloadList(ctx context.Context, client *http.Client, address string) (str
 	return body, nil
 }
 
+// Published CIDR feeds can contain both address families. Keep line numbers
+// for invalid input while compiling the families supported by the classifier.
+func parseSourceEntries(text string) (routeList, error) {
+	if strings.Contains(text, ":") {
+		lines := strings.Split(text, "\n")
+		for i, line := range lines {
+			line, _, _ = strings.Cut(line, "#")
+			if p, err := netip.ParsePrefix(strings.TrimSpace(line)); err == nil && p.Addr().Is6() {
+				lines[i] = ""
+			}
+		}
+		text = strings.Join(lines, "\n")
+	}
+	return parseEntries(text)
+}
+
 func loadLists(ctx context.Context, client *http.Client, addresses []string, cached []sourceList) ([]sourceList, error) {
 	if len(addresses) > 42 {
 		return nil, errors.New("Можно добавить до 42 ссылок")
@@ -102,9 +120,9 @@ func loadLists(ctx context.Context, client *http.Client, addresses []string, cac
 	ctx, cancel := context.WithTimeout(ctx, 22*time.Second)
 	defer cancel()
 	var lists []sourceList
-	saved := make(map[string]string, len(cached))
+	saved := make(map[string]sourceList, len(cached))
 	for _, list := range cached {
-		saved[list.URL] = list.Text
+		saved[list.URL] = list
 	}
 	total := 0
 	seen := map[string]bool{}
@@ -113,23 +131,23 @@ func loadLists(ctx context.Context, client *http.Client, addresses []string, cac
 		if seen[address] {
 			continue
 		}
-		body, found := saved[address]
-		if seed, ok := presetSeeds[address]; !found && ok {
-			body, found = seed.Text, true
+		list, found := saved[address]
+		if !found {
+			list, found = presetSeeds[address]
 		}
 		if !found {
-			var err error
-			body, err = downloadList(ctx, client, address)
+			body, err := downloadList(ctx, client, address)
 			if err != nil {
 				return nil, fmt.Errorf("Список %d: %w", i+1, err)
 			}
+			list = sourceList{URL: address, Text: body}
 		}
-		total += len(body)
+		total += len(list.Text)
 		if total > maxURLTotal {
 			return nil, errors.New("Общий размер загруженных списков превышает 10 МиБ")
 		}
 		seen[address] = true
-		lists = append(lists, sourceList{URL: address, Text: body})
+		lists = append(lists, list)
 	}
 	return lists, nil
 }
@@ -159,7 +177,7 @@ func (doc routeDocument) combined() (routeList, error) {
 	}
 	add(manual)
 	for i, source := range doc.Lists {
-		list, err := parseEntries(source.Text)
+		list, err := parseSourceEntries(source.Text)
 		if err != nil {
 			return routeList{}, fmt.Errorf("Список %d: %w", i+1, err)
 		}

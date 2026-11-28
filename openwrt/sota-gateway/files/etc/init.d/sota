@@ -63,7 +63,8 @@ start_service() {
 	umask 077
 	mkdir -p /etc/sota /var/run/sota/core
 	rm -f /var/run/sota/stopping
-	chmod 0700 /etc/sota /var/run/sota /var/run/sota/core
+	find /etc/sota -maxdepth 0 ! -perm 0700 -exec chmod 0700 {} \;
+	chmod 0700 /var/run/sota /var/run/sota/core
 	/usr/libexec/sota/controller -install-route-defaults || return 1
 	/usr/libexec/sota-policy apply || return 1
 	procd_open_instance core

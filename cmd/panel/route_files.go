@@ -10,8 +10,9 @@ import (
 )
 
 type storedRuleFile struct {
-	Name string `json:"name"`
-	Text string `json:"text"`
+	Name    string `json:"name"`
+	Text    string `json:"text,omitempty"`
+	Builtin string `json:"builtin,omitempty"` // durable reference to a bundled file
 }
 
 // Existing rows reference the previously saved content. Only a new upload

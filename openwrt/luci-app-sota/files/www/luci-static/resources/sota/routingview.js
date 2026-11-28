@@ -11,6 +11,8 @@ async function unwrap(promise) {
   if (reply.error) throw Error(reply.error);
   return reply.data;
 }
+const refresh = rpc.declare({object:'sota',method:'refresh',reject:true});
+const refreshStatus = rpc.declare({object:'sota',method:'refreshStatus',reject:true});
 async function read() {
   let bytes, offset=0, revision='';
   do {
@@ -31,7 +33,7 @@ return baseclass.extend({
       await module.writeRoutingChunks(value, (...args) => unwrap(writePart(...args)));
       return read();
     };
-    const form = await module.routingEditor(read,apply,locale,page);
+    const form = await module.routingEditor(read,apply,locale,page,start=>unwrap(start?refresh():refreshStatus()));
     return E('div',{},[E('link',{rel:'stylesheet',href:language.resource('sota/routes.css')}),E('h2',{},locale.t(title)),toolbar.savedSelection(locale,()=>form.refreshIfClean?.()),form]);
   }
 });

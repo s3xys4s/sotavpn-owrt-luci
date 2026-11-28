@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"os"
 	"os/exec"
 	"strings"
@@ -27,9 +28,11 @@ type event struct {
 	Message string `json:"message"`
 }
 type routerControl struct {
-	uploads  map[string]*routeUpload
-	schedule chan time.Duration
-	core     core.Adapter
+	uploads       map[string]*routeUpload
+	schedule      chan time.Duration
+	manualRefresh chan struct{}
+	lastRefresh   refreshReport // protected by app.mu
+	core          core.Adapter
 }
 
 func (r *app) record(level, message string) {
@@ -41,7 +44,7 @@ func (r *app) record(level, message string) {
 }
 
 func (a *app) serveRouter() error {
-	a.router = &routerControl{core: core.Adapter{Endpoint: "/var/run/sota/core.sock", Interface: "sota0"}, schedule: make(chan time.Duration, 1)}
+	a.router = &routerControl{core: core.Adapter{Endpoint: "/var/run/sota/core.sock", Interface: "sota0"}, schedule: make(chan time.Duration, 1), manualRefresh: make(chan struct{}, 1)}
 	if err := os.Remove(rpcSocket); err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -185,12 +188,15 @@ func (r *routerControl) control(op string, p json.RawMessage) (json.RawMessage, 
 		}
 		r.core.Stop()
 		return nil, errors.New("Не удалось запустить TUN и маршрут")
-	case "ip":
-		wan := routerProbe(0)
+	case "ip", "latency":
 		tun := map[string]any{"ip": nil, "status": "disconnected"}
 		if _, err := net.InterfaceByName("sota0"); err == nil {
 			tun = routerProbe(0x534f)
 		}
+		if op == "latency" {
+			return json.Marshal(tun)
+		}
+		wan := routerProbe(0)
 		return json.Marshal(map[string]any{"wan": wan, "tunnel": tun, "same_ip": wan["ip"] != nil && wan["ip"] == tun["ip"], "time": time.Now().UTC()})
 	}
 	return nil, errors.New("Неизвестная операция")
@@ -200,11 +206,22 @@ func routerProbe(mark int) map[string]any {
 	d := net.Dialer{Timeout: 5 * time.Second, Control: routeMark(mark)}
 	client := http.Client{Transport: &http.Transport{DialContext: d.DialContext, DisableKeepAlives: true}, Timeout: 8 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	v := map[string]any{"ip": nil, "status": "unavailable"}
-	resp, err := client.Get("https://1.1.1.1/cdn-cgi/trace")
+	// Time the request over the established TLS connection. A TCP handshake
+	// alone can terminate at the local TUN proxy.
+	connected := make(chan time.Time, 1)
+	trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) {
+		select {
+		case connected <- time.Now():
+		default:
+		}
+	}}
+	req, _ := http.NewRequest("GET", "https://1.1.1.1/cdn-cgi/trace", nil)
+	resp, err := client.Do(req.WithContext(httptrace.WithClientTrace(req.Context(), trace)))
 	if err != nil {
 		return v
 	}
 	defer resp.Body.Close()
+	latency := time.Since(<-connected).Milliseconds()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 8192))
 	if err != nil || resp.StatusCode != 200 {
 		return v
@@ -213,7 +230,7 @@ func routerProbe(mark int) map[string]any {
 		if addr, ok := strings.CutPrefix(line, "ip="); ok {
 			ip := net.ParseIP(strings.TrimSpace(addr))
 			if ip.To4() != nil && ip.IsGlobalUnicast() && !ip.IsPrivate() {
-				return map[string]any{"ip": ip.String(), "status": "ok"}
+				return map[string]any{"ip": ip.String(), "status": "ok", "latency_ms": latency}
 			}
 		}
 	}

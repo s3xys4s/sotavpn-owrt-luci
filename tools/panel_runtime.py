@@ -47,10 +47,10 @@ def panel(pid, client, ctl, gateway, state):
         user = ["setpriv","--reuid=65534","--regid=65534","--clear-groups"] if direct else []
         # Use an explicit script path accessible to the unprivileged WAN probe.
         try:
-            result = command(*net(target,*user,sys.executable,probe,"--tcp-only"),timeout=10)
-            ip = ipaddress.IPv4Address(result.decode().strip())
+            result = json.loads(command(*net(target,*user,sys.executable,probe,"--latency"),timeout=10))
+            ip = ipaddress.IPv4Address(result["ip"])
             if ip.is_global:
-                entry.update(ip=str(ip), status="ok")
+                entry.update(ip=str(ip), status="ok", latency_ms=result["latency_ms"])
         except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired):
             pass
         return entry
@@ -91,10 +91,12 @@ def panel(pid, client, ctl, gateway, state):
             result = ctl("disconnect")
             wait_released()
             return result
-        if op == "ip":
-            wan = measure(pid, True) if iface("uid","65534")=="wan" else {"ip":None,"status":"route_error"}
+        if op in ("ip","latency"):
             routed = iface("from","192.0.2.2","iif","lan")=="sotatest0"
             tunnel = measure(client, False) if routed else {"ip":None,"status":"disconnected"}
+            if op == "latency":
+                return tunnel
+            wan = measure(pid, True) if iface("uid","65534")=="wan" else {"ip":None,"status":"route_error"}
             return {"wan":wan, "tunnel":tunnel, "time":datetime.now(timezone.utc).isoformat(),
                     "same_ip":bool(wan["ip"] and tunnel["ip"] == wan["ip"])}
         raise ValueError("unsupported operation")

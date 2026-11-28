@@ -10,7 +10,7 @@ export async function writeRoutingChunks(value, writePart) {
   }
 }
 
-export async function routingEditor(read, save, locale, page="all") {
+export async function routingEditor(read, save, locale, page="all", refreshLists) {
   const bind = (node, message, property) => locale.bind(node, message, property);
   const form = document.createElement("form");
   form.className = "sota-routing";
@@ -58,9 +58,7 @@ export async function routingEditor(read, save, locale, page="all") {
   }
   if (onPage("lists")) {
     heading("Списки маршрутизации");
-    const direction = field("direction", "Куда направлять трафик", "select");
-    direction.add(bind(new Option("", "wan"), "Совпадения напрямую (WAN), остальное через VPN"));
-    direction.add(bind(new Option("", "vpn"), "Совпадения через VPN, остальное напрямую (WAN)"));
+    form.append(bind(document.createElement("p"), "Совпадения через VPN, остальное напрямую (WAN)"));
     const interval = field("refresh_minutes", "Интервал обновления ссылок, мин", "input");
     interval.type = "number";
     interval.min = "1";
@@ -75,10 +73,10 @@ export async function routingEditor(read, save, locale, page="all") {
     editors.exceptions = listEditor(true);
   }
   function listEditor(exception) {
-    let presets = [], originalFile;
+    let presets = [];
     const restore = document.createElement("div");
     restore.className = "sota-restore";
-    const presetTitle = p => p.name + " · " + (p.kind === "domains" ? "Домены" : "IPv4 / CIDR");
+    const presetTitle = p => p.kind === "mixed" ? p.name : p.name + " · " + (p.kind === "domains" ? "Домены" : "IPv4 / CIDR");
     const rules = field(exception ? "exception-rules" : "rules", exception ? "Ручные исключения" : "Ручные правила", "textarea",
       "По одному правилу на строку. example.com — само имя, *.example.com — его поддомены. Можно указать оба.");
     rules.spellcheck = false;
@@ -188,15 +186,11 @@ export async function routingEditor(read, save, locale, page="all") {
       }
       const urls = new Set(Array.from(rows.querySelectorAll("input"), el => el.value.trim()));
       for (const p of presets) if (!urls.has(p.url)) offer(presetTitle(p), () => addSource(p.url));
-      if (originalFile && !Array.from(fileRows.children, el => fileData.get(el)).some(f => f.name === originalFile.name && f.hash === originalFile.hash)) {
-        offer("Российские сайты", () => addFileRow(originalFile));
-      }
     }
     form.append(restore);
     return {
-      populate(data, catalog, file) {
+      populate(data, catalog) {
         presets = catalog;
-        originalFile = file;
         rules.value = data.rules || "";
         rows.replaceChildren();
         fileRows.replaceChildren();
@@ -216,6 +210,28 @@ export async function routingEditor(read, save, locale, page="all") {
   reload.type = "button";
   bind(reload, "Прочитать сохранённые настройки");
   reload.className = "secondary cbi-button";
+  if (refreshLists && (editors.lists || editors.exceptions)) {
+    const refresh = document.createElement("button");
+    refresh.type = "button";
+    refresh.className = "secondary cbi-button";
+    bind(refresh, "Обновить списки по ссылкам");
+    refresh.onclick = async () => {
+      if (busy) return;
+      setBusy(true);
+      bind(status, "Обновляем сохранённые ссылки…");
+      try {
+        let result = await refreshLists(true);
+        while (result.running && form.isConnected) {
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          result = await refreshLists(false);
+        }
+        if (result.error) throw Error(result.error);
+        bind(status, "Проверено ссылок: " + result.checked + " · Ошибок: " + result.failed);
+      } catch(e) { bind(status, e.message); }
+      finally { setBusy(false); }
+    };
+    form.append(refresh,document.createTextNode(" "));
+  }
   form.append(apply, document.createTextNode(" "), reload, status);
   function populate(data) {
     saved = data;
@@ -224,13 +240,12 @@ export async function routingEditor(read, save, locale, page="all") {
       for (const key of ["device","dns","doh_url","clients"]) controls[key].value = data[key] || "";
     }
     if (editors.lists) {
-      controls.direction.value = data.direction;
       controls.refresh_minutes.value = data.refresh_minutes;
-      editors.lists.populate(data, data.catalog, null);
+      editors.lists.populate(data, data.catalog || []);
     }
     if (editors.exceptions) {
       const group = data.exceptions;
-      editors.exceptions.populate({...group, rules:[data.bypass,group.rules].filter(Boolean).join("\n")}, [], data.russian_default);
+      editors.exceptions.populate({...group, rules:[data.bypass,group.rules].filter(Boolean).join("\n")}, data.exception_catalog || []);
     }
     initialFields = editedFields();
   }
@@ -254,7 +269,6 @@ export async function routingEditor(read, save, locale, page="all") {
     }
     if (editors.lists) {
       Object.assign(value,editors.lists.value());
-      value.direction=controls.direction.value;
       value.refresh_minutes=controls.refresh_minutes.valueAsNumber;
     }
     if (editors.exceptions) {
@@ -280,6 +294,7 @@ export async function routingEditor(read, save, locale, page="all") {
     const changes = changedFields();
     const value = {...saved, ...changes};
     delete value.catalog;
+    delete value.exception_catalog;
     delete value.russian_default;
     return update(() => save(value, saved, changes), "Правила применены");
   };

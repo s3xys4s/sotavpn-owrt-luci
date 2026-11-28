@@ -57,6 +57,7 @@ isolated=(unshare --net --mount --propagation private --pid --fork --kill-child 
 "${isolated[@]}" python3 tools/openwrt_dns_regression.py "$root"
 "${isolated[@]}" python3 tools/openwrt_doh_regression.py "$root"
 "${isolated[@]}" bash tools/ci/test-openwrt-policy.sh "$root"
+"${isolated[@]}" bash tools/ci/test-openwrt-ram.sh "$root"
 core="$root/usr/libexec/sota/kittend"
 hash=bde34f88ab454f2f8d7ee2c24dba2eff94da4371969d05f5c0b45faf3f824af8
 python3 tools/offline_smoke.py "$core" "$hash" --tun

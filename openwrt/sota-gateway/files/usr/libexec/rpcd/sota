@@ -1,10 +1,11 @@
 #!/bin/sh
 case "$1" in
-	list) echo '{"status":{},"servers":{},"key":{"key":""},"connect":{"id":0,"protocol":""},"restart":{"id":0,"protocol":""},"disconnect":{},"diagnostics":{},"logs":{},"network":{},"apply":{"network":{}},"readpart":{"revision":"","offset":0},"writepart":{"transfer":"","offset":0,"chunk":"","final":true}}';;
+	list) echo '{"status":{},"servers":{},"key":{"key":""},"connect":{"id":0,"protocol":""},"restart":{"id":0,"protocol":""},"disconnect":{},"diagnostics":{},"latency":{},"logs":{},"network":{},"refresh":{},"refreshStatus":{},"apply":{"network":{}},"readpart":{"revision":"","offset":0},"writepart":{"transfer":"","offset":0,"chunk":"","final":true}}';;
 	call)
 		case "$2" in
 			status|logs) method=$2;;
 			network) method=network.get;;
+			refresh|refreshStatus) method=network.$2;;
 			apply) method=network.set;;
 			readpart|writepart) method=network.$2;;
 			servers) method=server.list;;
@@ -20,6 +21,7 @@ case "$1" in
 				fi;;
 			disconnect) method=tunnel.disconnect;;
 			diagnostics) method=diagnostics.ip;;
+			latency) method=diagnostics.latency;;
 			*) exit 2;;
 		esac
 		exec /usr/libexec/sota/controller -call "$method";;

@@ -8,17 +8,22 @@ import socket
 import ssl
 import struct
 import sys
+import time
 
 
-def trace():
+def trace(with_latency=False):
     conn = http.client.HTTPSConnection("1.1.1.1", timeout=7, context=ssl.create_default_context())
     try:
+        conn.connect()
+        sent = time.monotonic()
         conn.request("GET", "/cdn-cgi/trace", headers={"Connection": "close"})
         reply = conn.getresponse()
+        latency = round((time.monotonic() - sent) * 1000)
         if reply.status != 200:
             raise ValueError("trace not available")
         lines = reply.read(8192).decode().splitlines()
-        return str(ipaddress.IPv4Address(next(line[3:] for line in lines if line.startswith("ip="))))
+        ip = str(ipaddress.IPv4Address(next(line[3:] for line in lines if line.startswith("ip="))))
+        return {"ip":ip,"latency_ms":latency} if with_latency else ip
     finally:
         conn.close()
 
@@ -83,7 +88,9 @@ def stun(host):
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:] == ["--tcp-only"]:
+        if sys.argv[1:] == ["--latency"]:
+            print(json.dumps(trace(with_latency=True)))
+        elif sys.argv[1:] == ["--tcp-only"]:
             print(trace())
         else:
             print(json.dumps({"tcp": trace(), "udp": stun(stun_address())}))

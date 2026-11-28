@@ -6,21 +6,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
-	"time"
 
-	"sota-gateway/internal/profile"
+	"sota-gateway/internal/provider"
 )
 
-const providerOrigin = "https://meowcon.net/api/v1/public"
-
-var transport = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+const providerOrigin = provider.Origin
 
 type location struct {
 	ID      int64  `json:"id"`
@@ -55,9 +48,35 @@ func atomicFile(path string, data []byte) error {
 	return os.Rename(f.Name(), path)
 }
 func (a *app) save(next settings) error {
-	data, e := json.Marshal(next)
-	if e != nil || atomicFile(a.file, data) != nil {
-		return errors.New("Не удалось сохранить настройки")
+	return a.saveSettings(next, next.ProviderSession)
+}
+
+func (a *app) saveSettings(next settings, reservationPossible bool) error {
+	disk := next
+	disk.ProviderSession = reservationPossible
+	data, err := json.Marshal(disk)
+	if err != nil {
+		return err
+	}
+	if a.sessionClosedFile != "" {
+		// Remove the marker before opening a new provider reservation.
+		if reservationPossible && !next.ProviderSession {
+			err = atomicFile(a.sessionClosedFile, nil)
+		} else {
+			err = os.Remove(a.sessionClosedFile)
+			if os.IsNotExist(err) {
+				err = nil
+			}
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if !bytes.Equal(data, a.savedSettings) {
+		if err := atomicFile(a.file, data); err != nil {
+			return errors.New("Не удалось сохранить настройки")
+		}
+		a.savedSettings = data
 	}
 	a.cfg = next
 	return nil
@@ -78,6 +97,14 @@ func (a *app) load() error {
 	if e != nil || len(v) != 32 {
 		return errors.New("Повреждён идентификатор устройства")
 	}
+	a.savedSettings, _ = json.Marshal(a.cfg)
+	if a.sessionClosedFile != "" && a.cfg.ProviderSession {
+		if _, err := os.Stat(a.sessionClosedFile); err == nil {
+			a.cfg.ProviderSession = false
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+	}
 	return nil
 }
 func (a *app) key() string {
@@ -87,41 +114,11 @@ func (a *app) key() string {
 	return a.cfg.Key
 }
 
+func (a *app) client(key string) provider.Client {
+	return provider.Client{Origin: a.origin, Key: key, HWID: a.cfg.Device}
+}
 func (a *app) provider(ctx context.Context, path, key string) (json.RawMessage, error) {
-	if key == "" {
-		return nil, errors.New("Введите ключ подписки Sota")
-	}
-	q, e := http.NewRequestWithContext(ctx, http.MethodGet, a.origin+path, nil)
-	if e != nil {
-		return nil, errors.New("Ошибка запроса")
-	}
-	q.Header.Set("X-Access-Key", key)
-	q.Header.Set("X-HWID", a.cfg.Device)
-	q.Header.Set("Accept", "application/json")
-	q.Header.Set("User-Agent", "Sota-Gateway-Lab/1.0 (Linux arm64)")
-	r, e := transport.Do(q)
-	if e != nil {
-		return nil, errors.New("API Sota недоступен по HTTPS")
-	}
-	defer r.Body.Close()
-	b, e := io.ReadAll(io.LimitReader(r.Body, (1<<20)+1))
-	if e != nil || len(b) > 1<<20 {
-		return nil, errors.New("Некорректный ответ API Sota")
-	}
-	if r.StatusCode < 200 || r.StatusCode >= 300 {
-		return nil, fmt.Errorf("Sota отклонила запрос (HTTP %d)", r.StatusCode)
-	}
-	var wrapper struct {
-		Code     int             `json:"code"`
-		Response json.RawMessage `json:"response"`
-	}
-	if json.Unmarshal(b, &wrapper) == nil && len(wrapper.Response) > 0 {
-		if wrapper.Code >= 400 {
-			return nil, fmt.Errorf("Ошибка API Sota (%d)", wrapper.Code)
-		}
-		b = wrapper.Response
-	}
-	return b, nil
+	return a.client(key).Request(ctx, path)
 }
 func (a *app) locations(ctx context.Context, key string) ([]location, error) {
 	b, e := a.provider(ctx, "/connection/list", key)
@@ -142,28 +139,10 @@ func (a *app) locations(ctx context.Context, key string) ([]location, error) {
 	return list, nil
 }
 func tunnelProfile(b json.RawMessage, mode string) (json.RawMessage, error) {
-	var object map[string]json.RawMessage
-	if json.Unmarshal(b, &object) == nil && object["configuration"] != nil {
-		b = object["configuration"]
-	}
-	var asString string
-	if json.Unmarshal(b, &asString) == nil {
-		b = []byte(asString)
-	}
-	var p struct {
-		Outbounds []json.RawMessage `json:"outbounds"`
-	}
-	if json.Unmarshal(b, &p) != nil {
-		return nil, errors.New("Не удалось прочитать профиль Sota")
-	}
-	return profile.Full(p.Outbounds, mode)
+	return provider.TunnelProfile(b, mode)
 }
 func (a *app) profile(ctx context.Context, id int64, mode string) (json.RawMessage, error) {
-	b, e := a.provider(ctx, "/connection/connect?gate_id="+strconv.FormatInt(id, 10), a.key())
-	if e != nil {
-		return nil, e
-	}
-	return tunnelProfile(b, mode)
+	return a.client(a.key()).Connect(ctx, id, mode)
 }
 func validSecret(s string) bool {
 	return len(s) > 0 && len(s) <= 512 && strings.IndexFunc(s, func(r rune) bool { return r < 33 || r > 126 }) < 0

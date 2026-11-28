@@ -74,7 +74,7 @@ func TestRefreshKeepsFailedSourceAndLocalRows(t *testing.T) {
 	n := networkSettings{document: routeDocument{Manual: "manual.example", Lists: old, Files: files}, storedHash: "before"}
 	n.populateSources()
 	revision := n.revision()
-	next, failures := refreshSources(context.Background(), server.Client(), old)
+	next, failures := refreshSources(context.Background(), server.Client(), old, false)
 	if len(failures) != 1 || requests != 2 || next[0].Text != "new.example" || next[1] != old[1] || old[0].Text != "old.example" {
 		t.Fatalf("refresh: %v, %v, %d requests", next, failures, requests)
 	}

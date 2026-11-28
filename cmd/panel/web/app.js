@@ -1,4 +1,5 @@
 import {loadLocale} from "./i18n.js";
+import {latencyDisplay} from "./latency.js";
 
 let language = "ru";
 try { if (localStorage.getItem("sota.language")==="en") language="en"; } catch {}
@@ -6,8 +7,9 @@ const locale = await loadLocale(language);
 const bind = (node, source) => locale.bind(node, source);
 let lastMeasurement = null;
 const el=id=>document.getElementById(id);
-let state=null, busy=false, serial=0, measured=false, protocolEdited=false;
+let state=null, busy=false, serial=0, measured=false, protocolEdited=false, serverEdited=false;
 let endpoint="/rpc", openwrt=false, events=[];
+const latency=latencyDisplay(el("latency"),locale,()=>rpc("diagnostics.latency"));
 async function rpc(method,params={}){
   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({jsonrpc:"2.0",id:++serial,method,params})});
   if(!response.ok) throw new Error("Панель недоступна · HTTP "+response.status);
@@ -16,7 +18,10 @@ async function rpc(method,params={}){
 function controls(){
   const running=state?.core?.core_state>0,locked=state?.key_source==="env";
   el("connect").disabled=busy||!state?.core?.core_responding||running||!el("server").value;
-  el("server").disabled=el("protocol").disabled=busy||running;
+  el("server").disabled=el("protocol").disabled=busy;
+  const changed=el("server").value!==String(state?.selected??"file") || el("protocol").value!==(state?.protocol||"auto");
+  el("switch-server").hidden=state?.core?.core_state!==2||!changed;
+  el("switch-server").disabled=busy||!el("server").value;
   const imported=el("server").value==="file";
   for(const option of el("protocol").querySelectorAll("[data-import]"))option.hidden=!imported;
   if(el("protocol").selectedOptions[0]?.hidden)el("protocol").value="auto";
@@ -28,15 +33,17 @@ function controls(){
 function render(s){
   el("hwid").value=el("hwid").title=s.hwid || "";
   const previous=el("server").value;
-  if(state && state.core.core_state!==s.core.core_state && measured) resetIP();
+  if(state && (state.core.core_state!==s.core.core_state || state.selected!==s.selected || state.protocol!==s.protocol) && measured) resetIP();
   state=s;bind(el("core"),s.core.core_responding?"Ядро доступно":"Ядро недоступно");el("core").classList.toggle("ok",s.core.core_responding);
   bind(el("connection"),!s.core.core_responding?"Нет связи с ядром":s.core.core_state===0?(openwrt&&!s.core.policy_enabled?"Правила маршрутизации выключены":"Туннель выключен"):"Туннель запущен");
   el("server").replaceChildren(bind(new Option("",""),"Выберите сервер"));
   for(const v of s.servers||[])el("server").add(new Option(v.name+(v.shortname?" · "+v.shortname:""),String(v.id)));
+  if(s.selected!=null && !(s.servers||[]).some(v=>v.id===s.selected))el("server").add(new Option("#"+s.selected,String(s.selected)));
   if(s.imported)el("server").add(bind(new Option("","file"),"Импортированный профиль"));
   const choices=Array.from(el("server").options).map(o=>o.value);
-  el("server").value=[previous,String(s.selected??""),s.imported?"file":"",choices[1]].find(v=>v&&choices.includes(v))||"";
-  if(!protocolEdited||s.core.core_state>0)el("protocol").value=s.protocol||"auto";
+  el("server").value=[serverEdited?previous:"",String(s.selected??""),s.imported?"file":"",choices[1]].find(v=>v&&choices.includes(v))||"";
+  if(!protocolEdited)el("protocol").value=s.protocol||"auto";
+  if (!el("status-page").hidden) latency(s);
   bind(el("key-info"),s.key_source==="env"?"Ключ задан окружением службы.":s.has_key?"Ключ сохранён":"Для подписки используется постоянный идентификатор устройства.");
   controls();
 }
@@ -50,14 +57,15 @@ async function action(fn,modal=false){
 el("account").onclick=()=>el("access").showModal();el("close").onclick=()=>el("access").close();
 el("access").addEventListener("close",()=>{el("key").value="";el("file").value="";bind(el("modal-msg"),"")});
 el("access").querySelector("form").onsubmit=e=>{e.preventDefault();el("login").click()};
-el("server").onchange=controls;
-el("protocol").onchange=()=>{protocolEdited=true};
+el("server").onchange=()=>{serverEdited=true;controls()};
+el("protocol").onchange=()=>{protocolEdited=true;controls()};
 el("login").onclick=()=>action(async()=>{const key=el("key").value.trim();if(!key)throw new Error("Введите ключ подписки");await rpc("account.setKey",{key});el("access").close();notify("Ключ принят. Выберите сервер для подключения.")},true);
 el("import").onclick=()=>action(async()=>{const f=el("file").files[0];if(!f||f.size>900000)throw new Error("Выберите JSON-файл размером до 900 КБ");let profile;try{profile=JSON.parse(await f.text())}catch{throw new Error("Файл содержит некорректный JSON")}await rpc("profile.import",{profile});el("access").close();notify("Профиль сохранён")},true);
 el("refresh").onclick=()=>action(async()=>{await rpc("server.list")});
-function startTunnel(method){return action(async()=>{const value=el("server").value,protocol=el("protocol").value;await rpc(method,value==="file"?{protocol}:{id:Number(value),protocol});protocolEdited=false;resetIP()});}
+function startTunnel(method){return action(async()=>{const value=el("server").value,protocol=el("protocol").value;await rpc(method,value==="file"?{protocol}:{id:Number(value),protocol});serverEdited=protocolEdited=false;resetIP()});}
 el("connect").onclick=()=>startTunnel("tunnel.connect");
 el("restart").onclick=()=>startTunnel("tunnel.restart");
+el("switch-server").onclick=()=>startTunnel("tunnel.restart");
 el("disconnect").onclick=()=>action(async()=>{await rpc("tunnel.disconnect");resetIP()});
 el("checkip").onclick=()=>action(async()=>{bind(el("measure"),"Проверяем оба выхода…");el("wan").textContent=el("tunnel").textContent="…";let r;try{r=await rpc("diagnostics.ip")}catch(e){resetIP();bind(el("measure"),"Проверку завершить не удалось.");throw e}displayMeasurement(r);});
 function displayMeasurement(r){
@@ -106,7 +114,7 @@ async function createRoutingForm(page) {
       rpc("network.writepart",{transfer,offset,chunk,final}));
     return read();
   };
-  return routingEditor(read,save,locale,page);
+  return routingEditor(read,save,locale,page,start=>rpc(start?"network.refresh":"network.refreshStatus"));
 }
 
 function setupPages(remote) {
@@ -173,7 +181,7 @@ async function init(){
   await refreshEvents();
   setInterval(async()=>{if(busy||el("access").open)return;
     try{const s=await rpc("status");if(!busy)render(s)}
-    catch{state=null;resetIP();bind(el("connection"),"Состояние неизвестно");bind(el("core"),"Нет связи");el("core").classList.remove("ok");controls()}
+    catch{state=null;latency(null);resetIP();bind(el("connection"),"Состояние неизвестно");bind(el("core"),"Нет связи");el("core").classList.remove("ok");controls()}
     await refreshEvents();
   },5000);
 }

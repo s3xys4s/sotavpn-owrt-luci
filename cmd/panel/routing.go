@@ -24,23 +24,25 @@ const routeRuntime = "/var/run/sota/"
 const listLimit = 256 * 1024
 
 type networkSettings struct {
-	RussianDefault ruleFileInput      `json:"russian_default"`
-	Catalog        []servicePreset    `json:"catalog,omitempty"`
-	Exceptions     *exceptionSettings `json:"exceptions,omitempty"`
-	Enabled        bool               `json:"enabled"`
-	Device         string             `json:"device"`
-	DNS            string             `json:"dns"`
-	DoHURL         string             `json:"doh_url,omitempty"`
-	Clients        string             `json:"clients"`
-	Bypass         string             `json:"bypass"`
-	Direction      string             `json:"direction"`
-	Rules          string             `json:"rules"`
-	Sources        []string           `json:"sources"`
-	Files          []ruleFileInput    `json:"files"`
-	RefreshMinutes int                `json:"refresh_minutes"`
-	Revision       string             `json:"revision"`
-	document       routeDocument
-	storedHash     string
+	RussianDefault   ruleFileInput      `json:"russian_default"`
+	ExceptionCatalog []servicePreset    `json:"exception_catalog,omitempty"`
+	Catalog          []servicePreset    `json:"catalog,omitempty"`
+	Exceptions       *exceptionSettings `json:"exceptions,omitempty"`
+	Enabled          bool               `json:"enabled"`
+	Device           string             `json:"device"`
+	DNS              string             `json:"dns"`
+	DoHURL           string             `json:"doh_url,omitempty"`
+	Clients          string             `json:"clients"`
+	Bypass           string             `json:"bypass"`
+	Direction        string             `json:"direction"`
+	Rules            string             `json:"rules"`
+	Sources          []string           `json:"sources"`
+	Files            []ruleFileInput    `json:"files"`
+	RefreshMinutes   int                `json:"refresh_minutes"`
+	Revision         string             `json:"revision"`
+	document         routeDocument
+	storedHash       string
+	ruleFormat       string
 }
 
 var deviceName = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,14}$`)
@@ -256,18 +258,23 @@ func getNetwork() (networkSettings, error) {
 	n.DoHURL = values["doh_url"]
 	n.Clients = strings.Join(strings.Fields(values["clients"]), "\n")
 	n.Bypass = strings.Join(strings.Fields(values["bypass"]), "\n")
-	n.Direction = values["list_direction"]
-	if n.Direction == "" {
-		n.Direction = "wan"
-	}
+	n.Direction = "vpn"
 	n.storedHash = values["rule_hash"]
 	raw, err := readRuleText(n.storedHash)
 	if err != nil {
 		return n, err
 	}
-	if values["rule_format"] == "2" {
+	n.ruleFormat = values["rule_format"]
+	if n.ruleFormat == "2" || n.ruleFormat == "3" {
 		if err = json.Unmarshal([]byte(raw), &n.document); err != nil {
 			return n, errors.New("Не удалось прочитать сохранённые списки")
+		}
+		if n.ruleFormat == "3" {
+			cache, err := readRouteCache(cachePath(n.storedHash))
+			if err != nil {
+				return n, err
+			}
+			n.document.restoreRouteCache(cache)
 		}
 	} else {
 		n.document.Manual = migrateManual(raw)
@@ -279,6 +286,7 @@ func getNetwork() (networkSettings, error) {
 
 func (n *networkSettings) populateSources() {
 	n.Catalog = servicePresets
+	n.ExceptionCatalog = []servicePreset{russianPreset}
 	n.RussianDefault = russianFile.reference()
 	n.Exceptions = n.document.Exceptions.public()
 	n.RefreshMinutes = n.document.RefreshMinutes
@@ -334,7 +342,8 @@ func persistNetwork(n *networkSettings) error {
 			fmt.Fprintf(&batch, "add_list sota.main.%s=%s\n", item.k, v)
 		}
 	}
-	data, err := json.Marshal(n.document)
+	doc, cache := splitRouteStorage(n.document)
+	data, err := json.Marshal(doc)
 	if err != nil {
 		return err
 	}
@@ -345,7 +354,10 @@ func persistNetwork(n *networkSettings) error {
 			return err
 		}
 	}
-	fmt.Fprintf(&batch, "set sota.main.rule_hash=%s\nset sota.main.rule_format=2\ncommit sota\n", hash)
+	if err := cache.write(cachePath(hash)); err != nil {
+		return err
+	}
+	fmt.Fprintf(&batch, "set sota.main.rule_hash=%s\nset sota.main.rule_format=3\ncommit sota\n", hash)
 	// A private delta directory keeps concurrent system-wide UCI edits separate.
 	dir, err := os.MkdirTemp("", "sota-uci-")
 	if err != nil {
@@ -358,6 +370,7 @@ func persistNetwork(n *networkSettings) error {
 		return err
 	}
 	n.storedHash = hash
+	n.ruleFormat = "3"
 	return nil
 }
 
@@ -391,9 +404,7 @@ func (a *app) setNetwork(ctx context.Context, n networkSettings) (networkSetting
 	if _, e := net.InterfaceByName(n.Device); e != nil {
 		return old, errors.New("Входной интерфейс отсутствует")
 	}
-	if n.Direction != "wan" && n.Direction != "vpn" {
-		return old, errors.New("Выберите маршрут списка")
-	}
+	n.Direction = "vpn" // Older clients may still send their saved direction.
 	if n.Clients, err = normalizedIPs(n.Clients); err != nil {
 		return old, err
 	}
@@ -424,7 +435,7 @@ func (a *app) setNetwork(ctx context.Context, n networkSettings) (networkSetting
 	if err != nil {
 		return old, err
 	}
-	n.document = routeDocument{DefaultsInstalled: old.document.DefaultsInstalled, Exceptions: exceptions, Manual: n.Rules, Lists: lists, Files: files, RefreshMinutes: n.RefreshMinutes}
+	n.document = routeDocument{PresetVersion: old.document.PresetVersion, DefaultsInstalled: old.document.DefaultsInstalled, Exceptions: exceptions, Manual: n.Rules, Lists: lists, Files: files, RefreshMinutes: n.RefreshMinutes}
 	n.populateSources()
 	if old.Enabled && !n.Enabled {
 		if err := a.setWanted(false); err != nil {
@@ -433,7 +444,7 @@ func (a *app) setNetwork(ctx context.Context, n networkSettings) (networkSetting
 		if err := a.stopLocal(); err != nil {
 			return old, err
 		}
-		if err := a.closeProvider(ctx); err != nil {
+		if err := a.closeProvider(ctx, false); err != nil {
 			a.record("warn", "Не удалось закрыть сессию Sota")
 		}
 	}
@@ -445,6 +456,12 @@ func (a *app) setNetwork(ctx context.Context, n networkSettings) (networkSetting
 }
 
 func commitNetwork(old, n networkSettings, apply bool) (networkSettings, error) {
+	if old.ruleFormat == "3" && old.Revision == n.revision() {
+		if apply {
+			return old, applyNetwork()
+		}
+		return old, nil
+	}
 	var saved networkSettings
 	var err error
 	if err = persistNetwork(&n); err == nil {
@@ -469,11 +486,13 @@ func commitNetwork(old, n networkSettings, apply bool) (networkSettings, error) 
 		}
 		if n.storedHash != "" && n.storedHash != old.storedHash {
 			os.Remove(routeListFile + "." + n.storedHash)
+			os.Remove(cachePath(n.storedHash))
 		}
 		return old, errors.New("Правила не применены. Восстановлены предыдущие настройки")
 	}
 	if old.storedHash != "" && old.storedHash != saved.storedHash {
 		os.Remove(routeListFile + "." + old.storedHash)
+		os.Remove(cachePath(old.storedHash))
 	}
 	return saved, nil
 }

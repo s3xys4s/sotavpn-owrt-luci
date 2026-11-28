@@ -60,7 +60,7 @@ func (a *app) stopRouter(ctx context.Context, suspend bool) (any, error) {
 		_, policyErr = setRouterPolicy(false)
 	}
 	// Restore LAN before contacting the provider, even if WAN is unavailable.
-	remoteErr := a.closeProvider(ctx)
+	remoteErr := a.closeProvider(ctx, false)
 	if remoteErr != nil {
 		a.record("warn", "Не удалось закрыть сессию Sota")
 	}

@@ -162,15 +162,24 @@ def doh_probe(fresh_dns):
 
 
 def preset_samples(current):
-    doc = json.loads(ssh(router,'cat "/etc/sota/route-list.txt.$(uci get sota.main.rule_hash)"'))
     youtube = next(p for p in current["catalog"] if p["name"] == "YouTube" and p["kind"] == "cidr4")
-    listed = next(row["text"] for row in doc["lists"] if row["url"] == youtube["url"])
-    excluded = next(row["text"] for row in doc["exceptions"]["files"] if row["name"] == current["russian_default"]["name"])
-    for group, text in [("listed",listed), ("bypass",excluded)]:
+    telegram = next(p for p in current["catalog"] if p["name"] == "Telegram")
+    chatgpt = {p["kind"]: p["url"] for p in current["catalog"] if p["name"] == "ChatGPT"}
+    assert set(chatgpt) == {"cidr4", "domains"} and all(url in current["sources"] for url in chatgpt.values())
+    russian = current["exception_catalog"][0]["url"]
+    assert youtube["url"] in current["sources"] and telegram["url"] in current["sources"]
+    assert russian in current["exceptions"]["sources"]
+    cache = json.loads(ssh(router, 'p="/var/run/sota/route-cache.$(uci get sota.main.rule_hash)"; if test -f "$p"; then cat "$p"; else echo "{}"; fi'))
+    # Sample the active download or the pinned package's seed when running offline.
+    listed = cache.get("lists", {}).get(youtube["url"], "1.192.0.0/10")
+    telegram_cidrs = cache.get("lists", {}).get(telegram["url"], "149.154.160.0/20")
+    chatgpt_cidrs = cache.get("lists", {}).get(chatgpt["cidr4"], "104.18.0.0/16")
+    bypass = cache.get("exceptions", {}).get(russian, "2.56.24.0/22")
+    for group, text in [("listed", listed), ("listed", telegram_cidrs), ("listed", chatgpt_cidrs), ("bypass", bypass)]:
         cidr = next(ipaddress.ip_network(s.strip(), strict=False) for s in text.splitlines()
                     if re.fullmatch(r"[\d.]+/\d+",s.strip()))
         test(element(group,next(iter(cidr.hosts()))), "installed preset CIDR in " + group)
-    for group, domain in [("resolved","youtube.com"),("bypass_resolved","vk.com")]:
+    for group, domain in [("resolved","youtube.com"),("resolved","chatgpt.com"),("bypass_resolved","vk.com")]:
         addresses = json.loads(client_python("print(json.dumps(socket.gethostbyname_ex("+repr(domain)+")[2]))"))
         test(addresses and all(element(group,ip) for ip in addresses), "installed preset DNS answers for " + domain)
 
@@ -193,11 +202,29 @@ def main():
     test(starting["has_key"] and starting["hwid"] and starting["core"]["core_state"] == 2,
          "registered device and active tunnel")
     selected, mode = starting["selected"], starting["protocol"]
-    test(selected and any(loc["id"] == selected for loc in rpc("server.list")), "refresh provider locations")
+    servers = rpc("server.list")
+    test(selected and any(loc["id"] == selected for loc in servers), "refresh provider locations")
+    alternative = next((loc["id"] for loc in servers if loc["id"] != selected), None)
+    if alternative is not None:
+        controller_pid = """ubus call service list '{"name":"sota"}' | jsonfilter -e '@.sota.instances.control.pid'"""
+        controller = ssh(router, controller_pid)
+        assert controller.isdigit()
+        try:
+            rpc("tunnel.restart", id=alternative, protocol="auto")
+            def switched():
+                current = rpc("status")
+                assert current["selected"] == alternative and current["core"]["core_state"] == 2
+            retry(switched)
+            latency = retry(lambda: rpc("diagnostics.latency"))
+            test(latency["status"] == "ok" and latency["latency_ms"] >= 0, "HTTPS latency over the new tunnel")
+            test(ssh(router, controller_pid) == controller, "server switch keeps the gateway controller running")
+        finally:
+            if rpc("status")["selected"] != selected:
+                rpc("tunnel.restart", id=selected, protocol=mode)
     check_policy_toggle()
-    backup = ssh(router, "umask 077; mktemp -d /root/sota-regression.XXXXXX")
-    assert re.fullmatch(r"/root/sota-regression\.[A-Za-z0-9]+", backup)
-    ssh(router, f"set -e; cp -p /etc/config/sota {backup}/config; cp -p /etc/sota/route-list.txt* {backup}/")
+    backup = ssh(router, "umask 077; mktemp -d /tmp/sota-regression.XXXXXX")
+    assert re.fullmatch(r"/tmp/sota-regression\.[A-Za-z0-9]+", backup)
+    ssh(router, f'set -e; cp -p /etc/config/sota {backup}/config; cp -p /etc/sota/route-list.txt* {backup}/; p="/var/run/sota/route-cache.$(uci get sota.main.rule_hash)"; if test -f "$p"; then cp -p "$p" {backup}/; fi')
     with http.server.ThreadingHTTPServer(("127.0.0.1", 0), ListHandler) as server:
         server.entries = {"/routes": "198.51.100.141/32", "/exceptions": "198.51.100.142/32"}
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -205,12 +232,12 @@ def main():
         try:
             for _ in range(3):
                 for rule in ("one.one.one.one", ""):
-                    policy(direction="wan", rules=rule)
+                    policy(rules=rule)
                     def check_dns_listener():
                         assert client_python("print(stun_address())")
                     retry(check_dns_listener)
             test(True, "client DNS survives repeated removal and re-addition of the last domain rule")
-            policy(direction="wan")
+            policy(rules="0.0.0.0/0")
             for protocol in dict.fromkeys(["vless", "hysteria2", "auto", mode]):
                 rpc("tunnel.disconnect")
                 connected(protocol, selected)
@@ -256,9 +283,7 @@ def fresh_dns():
             retry(recovered,75)
             test(True, "procd and the controller restore the VPN after a core crash")
             wan, vpn = exits()
-            expect_exit("unmatched destination, WAN-list mode -> VPN", vpn)
-            policy(direction="wan", rules="1.1.1.0/24")
-            expect_exit("manual CIDR, WAN-list mode -> WAN", wan)
+            expect_exit("explicit default CIDR -> VPN", vpn)
             policy()
             expect_exit("unmatched destination, VPN-list mode -> WAN", wan)
             policy(rules="1.1.1.0/24")
@@ -275,16 +300,20 @@ def fresh_dns():
             expect_exit("exact domain exception overrides CIDR -> WAN", wan, domain=True)
             policy(rules="1.1.1.0/24", exceptions={**empty,"files":[{"name":"direct.txt","text":"*.one.one.one"}]})
             expect_exit("wildcard exception from file overrides CIDR -> WAN", wan, domain=True)
-            policy(direction="wan", clients="192.0.2.254/32")
+            policy(rules="0.0.0.0/0", clients="192.0.2.254/32")
             expect_exit("client outside selection -> WAN", wan)
             policy(rules="192.0.2.60/32", files=[{"name":"fixed.txt","text":"198.51.100.143/32"}],
                    sources=[base+"/routes"], exceptions={**empty,"sources":[base+"/exceptions"]}, interval=1)
             test(all(element(group,ip) for group,ip in [("listed","192.0.2.60"),("listed","198.51.100.141"),
                  ("listed","198.51.100.143"),("bypass","198.51.100.142")]),"manual, file and both HTTP sources combined")
+            flash_files = "/etc/config/sota /etc/sota/route-list.txt* /etc/sota/settings.json"
+            flash_stat = "ls -dilnc /etc/sota " + flash_files + " && sha256sum " + flash_files
+            before_refresh = ssh(router, flash_stat)
             server.entries = {"/routes":"198.51.100.144/32", "/exceptions":"198.51.100.145/32"}
             def renewed():
                 assert element("listed","198.51.100.144") and element("bypass","198.51.100.145")
             retry(renewed, 85)
+            assert ssh(router, flash_stat) == before_refresh
             test(not element("listed","198.51.100.141") and not element("bypass","198.51.100.142")
                  and element("listed","198.51.100.143"), "scheduled refresh replaces both HTTP lists and retains static file")
             server.entries = {"/exceptions":"198.51.100.146/32"}
@@ -293,6 +322,7 @@ def fresh_dns():
             retry(partially_renewed,85)
             test(element("listed","198.51.100.144") and not element("bypass","198.51.100.145"),
                  "an HTTP 503 retains the last good list while the other source updates")
+            test(ssh(router, flash_stat) == before_refresh, "two applied URL refreshes leave persistent files and directory untouched")
             current = rpc("network.get")
             for key in ("catalog","russian_default"):
                 current.pop(key,None)
@@ -311,7 +341,7 @@ def fresh_dns():
             ssh(router,"/etc/init.d/firewall reload >/dev/null 2>&1 && /usr/libexec/sota-policy check")
             test(any(e["level"]=="info" for e in rpc("logs")), "firewall reload and event journal")
         finally:
-            ssh(router,f"set -e; cp -p {backup}/route-list.txt* /etc/sota/; cp -p {backup}/config /etc/config/sota; /etc/init.d/sota reload")
+            ssh(router,f'set -e; cp -p {backup}/route-list.txt* /etc/sota/; for p in {backup}/route-cache.*; do if test -f "$p"; then cp -p "$p" /var/run/sota/; fi; done; cp -p {backup}/config /etc/config/sota; /etc/init.d/sota reload')
             restored = retry(lambda: rpc("status"))
             if restored["core"]["core_state"] != 2 or restored["protocol"] != mode:
                 rpc("tunnel.disconnect")
@@ -319,7 +349,7 @@ def fresh_dns():
             test(rpc("network.get")["revision"] == original["revision"] and
                  rpc("status")["hwid"] == starting["hwid"], "original routing revision and HWID restored")
             exits()
-            ssh(router, f"rm -f {backup}/route-list.txt* {backup}/config && rmdir {backup}")
+            ssh(router, f"rm -f {backup}/route-list.txt* {backup}/route-cache.* {backup}/config && rmdir {backup}")
             server.shutdown()
 
 

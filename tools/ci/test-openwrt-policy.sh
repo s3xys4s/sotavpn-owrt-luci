@@ -19,6 +19,7 @@ ip link set lan0 up
 "${lan[@]}" ip link set eth0 up
 "${lan[@]}" ip addr add 192.0.2.2/24 dev eth0
 "${lan[@]}" ip route add default via 192.0.2.1
+"${lan[@]}" ping -c 1 -w 5 192.0.2.1 >/dev/null
 chroot "$root" /bin/sh -ec '
     mkdir -p /var/run/sota /etc/sota
     uci -q delete sota.main.rule_hash || :
@@ -38,12 +39,18 @@ table inet observe {
     }
 }
 RULES
+counts() {
+    nft -j list table inet observe | python3 -c 'import json, sys
+counters = {c["name"]: c["packets"] for obj in json.load(sys.stdin)["nftables"] if (c := obj.get("counter"))}
+print(counters["vpn"], counters["wan"])'
+}
 packet() {
-    local addr=$1 expected=$2
-    nft reset counters table inet observe >/dev/null
+    local addr=$1 expected=$2 vpn wan
+    read -r vpn wan < <(counts)
+    if [[ $expected == vpn ]]; then vpn=$((vpn + 1)); else wan=$((wan + 1)); fi
     "${lan[@]}" python3 -c 'import socket,sys; socket.socket(type=socket.SOCK_DGRAM).sendto(b"test",(sys.argv[1],43191))' "$addr"
-    for _ in {1..20}; do
-        if nft list counter inet observe "$expected" | grep -q 'packets 1 '; then return 0; fi
+    for _ in {1..60}; do
+        if [[ $(counts) == "$vpn $wan" ]]; then return 0; fi
         sleep .1
     done
     echo "Expected $addr via $expected" >&2
@@ -54,11 +61,11 @@ for direction in vpn wan; do
     chroot "$root" /sbin/uci set "sota.main.list_direction=$direction"
     chroot "$root" /usr/libexec/sota-policy apply
     chroot "$root" /usr/libexec/sota-policy check
-    packet 198.51.100.10 "$direction"
+    packet 198.51.100.10 vpn
     packet 198.51.100.20 wan
-    if [[ $direction == vpn ]]; then packet 203.0.113.30 wan; else packet 203.0.113.30 vpn; fi
+    packet 203.0.113.30 wan
 done
 chroot "$root" /usr/libexec/sota-policy clear
 if nft list table inet sota_guard >/dev/null 2>&1 || ip -4 rule show | grep -q 'lookup 21519'; then exit 1; fi
 packet 203.0.113.30 wan
-echo 'PASS real LAN packets, both routing directions, CIDR exception priority and policy cleanup'
+echo 'PASS real LAN packets, fixed routing with both legacy direction values, CIDR exception priority and policy cleanup'

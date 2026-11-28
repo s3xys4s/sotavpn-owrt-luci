@@ -1,4 +1,13 @@
 {
+  "Пинг через VPN (HTTPS до 1.1.1.1)": "Tunnel ping (HTTPS to 1.1.1.1)",
+  " мс": " ms",
+  "Переключить сервер": "Switch server",
+  "Обновить списки по ссылкам": "Refresh URL lists",
+  "Обновляем сохранённые ссылки…": "Refreshing saved URLs…",
+  "Проверено ссылок: ": "URLs checked: ",
+  "Ошибок: ": "Errors: ",
+  "Предыдущее подключение восстановлено": "Previous connection restored",
+  "Настройки изменились во время обновления": "Settings changed during refresh",
   "Старт": "Start",
   "Стоп": "Stop",
   "Перезапуск": "Restart",

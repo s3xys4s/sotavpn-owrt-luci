@@ -17,7 +17,7 @@ const before=await rpc("network.get"), read=()=>rpc("network.get");
 const routeLine="*.sota-web-check.invalid", exceptionLine="sota-web-check.invalid";
 const more=(value,line)=>[value,line].filter(Boolean).join("\n");
 const newRoutes=more(before.rules,routeLine), newExceptions=more(before.exceptions.rules,exceptionLine);
-const file="sota-web-parity-test.txt", url=new URL(before.catalog.at(-1).url);
+const file="sota-web-parity-test.txt", url=new URL(before.catalog[0].url);
 url.searchParams.sort();const extra=url.href, interval=before.refresh_minutes===359?358:359;
 assert.ok(!before.sources.includes(extra)&&!before.rules.includes(routeLine)&&!before.exceptions.rules.includes(exceptionLine)&&!before.files.some(f=>f.name===file));
 const home=await fs.mkdtemp(path.join(tmpdir(),"sota-standalone-browser-"));
@@ -67,14 +67,14 @@ try {
   await wait(form+'.innerText.includes('+JSON.stringify(file)+')');
   const lastBuiltin=before.catalog.at(-1);
   await run('Array.from('+form+'.querySelectorAll("input[type=url]")).find(x=>x.value==='+JSON.stringify(lastBuiltin.url)+').closest(".sota-source-row").querySelector("button").click()');
-  assert.ok(await run(q(".sota-restore button")+'.textContent.includes("Twitter")'));
+  assert.ok(await run(q(".sota-restore button")+'.textContent.includes("Telegram")'));
   await run(q(".sota-restore button")+".click()");
   // Keep the original builtin order, with the test source last.
   await run('(()=>{const inputs=Array.from('+form+'.querySelectorAll("input[type=url]"));const row=inputs.find(x=>x.value==='+JSON.stringify(extra)+').closest(".sota-source-row");row.parentNode.append(row)})()');
   await go("exceptions");
   assert.equal(await run('document.querySelector("#routing-title").textContent'),"Exceptions");
-  const russian=before.russian_default;
-  await run('Array.from('+form+'.querySelectorAll(".sota-file-row")).find(x=>x.textContent.includes('+JSON.stringify(russian.name)+')).querySelector("button").click()');
+  const russian=before.exception_catalog[0];
+  await run('Array.from('+form+'.querySelectorAll(".sota-source-row input")).find(x=>x.value==='+JSON.stringify(russian.url)+').closest(".sota-source-row").querySelector("button").click()');
   assert.ok(await run(q(".sota-restore button")+'.textContent.includes("Russian")'));
   await run(q(".sota-restore button")+".click()");
   await set("#sota-exception-rules",more([before.bypass,before.exceptions.rules].filter(Boolean).join("\n"),exceptionLine));await apply();
