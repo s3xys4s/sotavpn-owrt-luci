@@ -45,23 +45,7 @@ type coreUpdateReport struct {
 	Message string `json:"message,omitempty"`
 }
 
-var updateClient = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
-func updateGET(ctx context.Context, url string) (io.ReadCloser, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := updateClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		resp.Body.Close()
-		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	return resp.Body, nil
-}
+var updateClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true, DisableCompression: true, TLSHandshakeTimeout: 10 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func validDigest(s string) bool {
 	b, err := hex.DecodeString(s)
@@ -91,27 +75,6 @@ func hashFile(path string) (string, error) {
 	h := sha256.New()
 	_, e = io.Copy(h, f)
 	return hex.EncodeToString(h.Sum(nil)), e
-}
-
-func downloadCorePackage(ctx context.Context, path string, c coreRelease) error {
-	body, err := updateGET(ctx, coreCDN)
-	if err != nil {
-		return errors.New("Не удалось скачать пакет с сайта Sota")
-	}
-	defer body.Close()
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
-		return err
-	}
-	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(f, h), io.LimitReader(body, maxDeb+1))
-	if err = errors.Join(err, f.Close()); err != nil {
-		return err
-	}
-	if n > maxDeb || c.PackageHash != "" && hex.EncodeToString(h.Sum(nil)) != c.PackageHash {
-		return errors.New("Версия на сайте Sota отличается от проверенной сборки")
-	}
-	return nil
 }
 
 // The reviewed Debian package consists of ar members. Only this regular file
@@ -296,7 +259,7 @@ func (r *routerControl) activateOnConnect() error {
 // Caller holds app.mu only during the final activation. Downloads and the
 // candidate's own hello/status probe leave the live core available.
 func (a *app) installCore() (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 	c, err := siteRelease(ctx)
 	if err != nil {
