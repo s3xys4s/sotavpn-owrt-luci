@@ -30,6 +30,7 @@ type app struct {
 	sessionClosedFile            string
 	savedSettings                []byte
 	servers                      []location
+	serverPings                  serverPingCache
 	router                       *routerControl
 	events                       []event
 }
@@ -162,6 +163,8 @@ func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr
 			return nil, errors.New("Отсутствуют настройки сети")
 		}
 		return a.setNetwork(ctx, *q.Params.Network)
+	case "server.pings":
+		return a.serverPings.snapshot(a.servers, measureGateway), nil
 	case "logs":
 		return a.events, nil
 	case "status":

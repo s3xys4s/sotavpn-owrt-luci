@@ -1,5 +1,5 @@
 import {loadLocale} from "./i18n.js";
-import {latencyDisplay} from "./latency.js";
+import {latencyDisplay,serverPicker} from "./latency.js";
 
 let language = "ru";
 try { if (localStorage.getItem("sota.language")==="en") language="en"; } catch {}
@@ -10,6 +10,7 @@ const el=id=>document.getElementById(id);
 let state=null, busy=false, serial=0, measured=false, protocolEdited=false, serverEdited=false;
 let endpoint="/rpc", openwrt=false, events=[];
 const latency=latencyDisplay(el("latency"),locale,()=>rpc("diagnostics.latency"));
+const picker=serverPicker(el("server"),locale,()=>rpc("server.pings"));
 async function rpc(method,params={}){
   const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},credentials:"omit",body:JSON.stringify({jsonrpc:"2.0",id:++serial,method,params})});
   if(!response.ok) throw new Error("Панель недоступна · HTTP "+response.status);
@@ -38,10 +39,11 @@ function render(s){
   if(state && (state.core.core_state!==s.core.core_state || state.selected!==s.selected || state.protocol!==s.protocol) && measured) resetIP();
   state=s;bind(el("core"),s.core.core_responding?"Ядро доступно":"Ядро недоступно");el("core").classList.toggle("ok",s.core.core_responding);
   bind(el("connection"),!s.core.core_responding?"Нет связи с ядром":s.core.core_state===0?(openwrt&&!s.core.policy_enabled?"Правила маршрутизации выключены":"Туннель выключен"):"Туннель запущен");
-  el("server").replaceChildren(bind(new Option("",""),"Выберите сервер"));
-  for(const v of s.servers||[])el("server").add(new Option(v.name+(v.shortname?" · "+v.shortname:""),String(v.id)));
-  if(s.selected!=null && !(s.servers||[]).some(v=>v.id===s.selected))el("server").add(new Option("#"+s.selected,String(s.selected)));
-  if(s.imported)el("server").add(bind(new Option("","file"),"Импортированный профиль"));
+  const options=[{value:"",label:"Выберите сервер",translate:true}];
+  for (const v of s.servers||[]) options.push({value:String(v.id),label:v.name+(v.shortname?" · "+v.shortname:""),ping:true});
+  if(s.selected!=null && !(s.servers||[]).some(v=>v.id===s.selected)) options.push({value:String(s.selected),label:"#"+s.selected});
+  if(s.imported) options.push({value:"file",label:"Импортированный профиль",translate:true});
+  picker.render(options);
   const choices=Array.from(el("server").options).map(o=>o.value);
   el("server").value=[serverEdited?previous:"",String(s.selected??""),s.imported?"file":"",choices[1]].find(v=>v&&choices.includes(v))||"";
   if(!protocolEdited)el("protocol").value=s.protocol||"auto";
@@ -197,6 +199,7 @@ function selectLanguage(value) {
   locale.language=value;
   document.documentElement.lang=value;
   locale.refresh(document);
+  picker.draw();
   for(const button of document.querySelectorAll("[data-language]")){
     button.setAttribute("aria-pressed", String(button.dataset.language===value));
   }

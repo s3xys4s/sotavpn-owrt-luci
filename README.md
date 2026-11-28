@@ -16,6 +16,8 @@ Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota 
 - **Live controls.** The status page measures HTTPS latency through the active tunnel. Select another server and click **Switch server** to reconnect while the gateway and routing policy stay active. Matching IPv4 traffic uses the VPN, exceptions and other destinations use WAN. **Refresh URL lists** checks all saved routes and exceptions, including the official Telegram CIDR feed and separate ChatGPT domain and IPv4/CIDR lists from OpenCCK.
 - **Flash storage.** OpenWrt keeps downloaded lists in RAM. After a reboot, manual rules, uploaded files and bundled lists apply immediately. Custom URL rules take effect once their source is reachable. A service restart keeps the RAM cache.
 
+The server picker shows latency from the gateway. For a location with several addresses, it displays the lowest reply time. A TCP label identifies a TCP handshake on port 443 when ICMP receives no reply. Measurements are cached in RAM for five minutes.
+
 ## Updating the VPN core
 
 Open **Services → Sota Gateway → Connection → Update core** in LuCI, or select **OpenWrt** in the standalone panel and click **Update core**. The version shown is the running engine. With an active tunnel the new engine takes over on the next connection. A stopped tunnel stays stopped.

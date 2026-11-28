@@ -48,6 +48,8 @@ for url in expected:
     assert url not in network["exceptions"]["sources"]
 core = call("status", {})["core"]
 assert core["core_version"].startswith("kittencore/") and core["update"]["running"] is False
+pings = call("serverPings", {})
+assert pings == {"running": False, "servers": {}}
 assert call("latency", {})["status"] == "disconnected"
 assert call("refreshStatus", {})["running"] is False
 print("PASS authenticated LuCI RPC, installed ChatGPT domain and CIDR presets, idle diagnostics and refresh status")

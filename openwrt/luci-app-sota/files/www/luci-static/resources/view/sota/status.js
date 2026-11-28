@@ -7,7 +7,7 @@
 'require sota.toolbar as toolbar';
 
 var api = {};
-Object.entries({status:[], servers:[], key:['key'], connect:['id','protocol'], disconnect:[], restart:['id','protocol'], diagnostics:[], latency:[], updateCore:[], autoCore:["enabled"], logs:[]}).forEach(function(entry) {
+Object.entries({status:[], servers:[], serverPings:[], key:['key'], connect:['id','protocol'], disconnect:[], restart:['id','protocol'], diagnostics:[], latency:[], updateCore:[], autoCore:["enabled"], logs:[]}).forEach(function(entry) {
 	api[entry[0]] = rpc.declare({object:'sota', method:entry[0], params:entry[1], reject:true, expect:{'':{}}});
 });
 async function call(name, ...args) {
@@ -20,7 +20,7 @@ return view.extend({
 	load: function() { return Promise.all([language.load(),import(language.resource('sota/latency.js'))]); },
 	render: function([locale, latencyModule]) {
 		const t = value => locale.t(value);
-		var server = E('select'), mode = E('select', {}, ['auto','vless','hysteria2'].map(function(value,i) {
+		var server = E('select',{id:'sota-server'}), mode = E('select', {}, ['auto','vless','hysteria2'].map(function(value,i) {
 			return E('option',{value:value},t(['Авто','VLESS','Hysteria2'][i]));
 		}));
 		var hwid = E('input',{id:'sota-hwid',type:'text',dir:'ltr',disabled:'disabled','class':'cbi-input-text',style:'width:100%;max-width:68ch'});
@@ -43,6 +43,7 @@ return view.extend({
    finally {await refresh();autoCore.disabled=false;}
   }});
   const updateCore=button('Обновить ядро',()=>call('updateCore'));
+		const picker=latencyModule.serverPicker(server,locale,()=>call('serverPings'));
 		const latency=latencyModule.latencyDisplay(ping,locale,()=>call('latency'));
 		const change=button('Переключить сервер',()=>connect('restart'));
 		let current, modeEdited=false, serverEdited=false;
@@ -76,8 +77,9 @@ return view.extend({
 					try { list=await call('servers'); }
 					catch(e) { ui.addNotification(null,E('p',{},t(e.message)),'error'); }
 				}
-				server.replaceChildren(...list.map(v=>E('option',{value:String(v.id)},v.name)));
-				if(s.selected!=null && !list.some(v=>v.id===s.selected))server.add(new Option('#'+s.selected,String(s.selected)));
+				const options=list.map(v=>({value:String(v.id),label:v.name,ping:true}));
+				if(s.selected!=null && !list.some(v=>v.id===s.selected))options.push({value:String(s.selected),label:'#'+s.selected});
+				picker.render(options);
 				if(serverEdited && list.some(v=>String(v.id)===previous))server.value=previous;
 				else if(s.selected!=null)server.value=String(s.selected);
 				if(!modeEdited)mode.value=s.protocol||'auto';
