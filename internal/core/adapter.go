@@ -18,12 +18,14 @@ var ErrRejected = errors.New("core rejected operation")
 type Adapter struct{ Endpoint, Interface string }
 type session struct {
 	net.Conn
-	reader *bufio.Reader
-	id     int
+	reader  *bufio.Reader
+	id      int
+	version string
 }
 type Status struct {
-	State *int  `json:"state"`
-	Since int64 `json:"connected_since"`
+	State   *int   `json:"state"`
+	Since   int64  `json:"connected_since"`
+	Version string `json:"-"`
 }
 
 func (s *session) call(method string, params any, out any) error {
@@ -79,7 +81,8 @@ func (a Adapter) open() (*session, error) {
 	}
 	s := &session{Conn: c, reader: bufio.NewReaderSize(c, 1<<20)}
 	var hello struct {
-		Version int `json:"protocolVersion"`
+		Version     int    `json:"protocolVersion"`
+		CoreVersion string `json:"coreVersion"`
 	}
 	if err = s.call("hello", map[string]int{"protocolVersion": Protocol}, &hello); err != nil || hello.Version != Protocol {
 		c.Close()
@@ -88,6 +91,7 @@ func (a Adapter) open() (*session, error) {
 		}
 		return nil, ErrIncompatible
 	}
+	s.version = hello.CoreVersion
 	return s, nil
 }
 
@@ -99,6 +103,7 @@ func (a Adapter) Status() (Status, error) {
 	}
 	defer s.Close()
 	err = s.call("status", nil, &status)
+	status.Version = s.version
 	if err == nil && status.State == nil {
 		err = ErrIPC
 	}

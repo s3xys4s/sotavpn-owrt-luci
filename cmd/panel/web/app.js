@@ -16,6 +16,8 @@ async function rpc(method,params={}){
   const body=await response.json(); if(body.error)throw new Error(body.error.message);return body.result;
 }
 function controls(){
+  el("auto-core").disabled=busy||!state?.core?.update;
+  el("update-core").disabled=busy||!state?.core?.update||state.core.update.running;
   const running=state?.core?.core_state>0,locked=state?.key_source==="env";
   el("connect").disabled=busy||!state?.core?.core_responding||running||!el("server").value;
   el("server").disabled=el("protocol").disabled=busy;
@@ -44,6 +46,10 @@ function render(s){
   el("server").value=[serverEdited?previous:"",String(s.selected??""),s.imported?"file":"",choices[1]].find(v=>v&&choices.includes(v))||"";
   if(!protocolEdited)el("protocol").value=s.protocol||"auto";
   if (!el("status-page").hidden) latency(s);
+  el("core-update-row").hidden=!s.core.update;
+  el("auto-core").checked=!!s.core.auto_core_update;
+  el("core-version").textContent=s.core.core_version||"—";
+  bind(el("core-update-message"),s.core.update?.message||"");
   bind(el("key-info"),s.key_source==="env"?"Ключ задан окружением службы.":s.has_key?"Ключ сохранён":"Для подписки используется постоянный идентификатор устройства.");
   controls();
 }
@@ -62,6 +68,8 @@ el("protocol").onchange=()=>{protocolEdited=true;controls()};
 el("login").onclick=()=>action(async()=>{const key=el("key").value.trim();if(!key)throw new Error("Введите ключ подписки");await rpc("account.setKey",{key});el("access").close();notify("Ключ принят. Выберите сервер для подключения.")},true);
 el("import").onclick=()=>action(async()=>{const f=el("file").files[0];if(!f||f.size>900000)throw new Error("Выберите JSON-файл размером до 900 КБ");let profile;try{profile=JSON.parse(await f.text())}catch{throw new Error("Файл содержит некорректный JSON")}await rpc("profile.import",{profile});el("access").close();notify("Профиль сохранён")},true);
 el("refresh").onclick=()=>action(async()=>{await rpc("server.list")});
+el("auto-core").onchange=()=>action(()=>rpc("core.auto",{enabled:el("auto-core").checked}));
+el("update-core").onclick=()=>action(()=>rpc("core.update"));
 function startTunnel(method){return action(async()=>{const value=el("server").value,protocol=el("protocol").value;await rpc(method,value==="file"?{protocol}:{id:Number(value),protocol});serverEdited=protocolEdited=false;resetIP()});}
 el("connect").onclick=()=>startTunnel("tunnel.connect");
 el("restart").onclick=()=>startTunnel("tunnel.restart");

@@ -8,14 +8,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptrace"
 	"sota-gateway/internal/profile"
 	"strconv"
+	"sync/atomic"
 	"time"
 )
 
-const Origin = "https://meowcon.net/api/v1/public"
+const Origin = "https://lteswag.com/api/v1/public"
 
-var transport = &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+var origins = []string{Origin, "https://ltemeow.com/api/v1/public", "https://5gpurr.com/api/v1/public", "https://wifikitten.com/api/v1/public"}
+var preferred atomic.Uint32
+var transport = &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true}, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 
 type Client struct{ Origin, Key, HWID string }
 
@@ -23,18 +27,45 @@ func (c Client) Request(ctx context.Context, path string) (json.RawMessage, erro
 	if c.Key == "" {
 		return nil, errors.New("Введите ключ подписки Sota")
 	}
-	q, e := http.NewRequestWithContext(ctx, http.MethodGet, c.Origin+path, nil)
-	if e != nil {
-		return nil, errors.New("Ошибка запроса")
+	if c.Origin != Origin {
+		return c.request(ctx, path, []string{c.Origin}, new(atomic.Uint32), transport)
 	}
-	q.Header.Set("X-Access-Key", c.Key)
-	q.Header.Set("X-HWID", c.HWID)
-	q.Header.Set("Accept", "application/json")
-	q.Header.Set("User-Agent", "Sota-Gateway-Lab/1.0 (Linux arm64)")
-	r, e := transport.Do(q)
-	if e != nil {
-		return nil, errors.New("API Sota недоступен по HTTPS")
+	return c.request(ctx, path, origins, &preferred, transport)
+}
+
+func (c Client) request(ctx context.Context, path string, hosts []string, last *atomic.Uint32, httpClient *http.Client) (json.RawMessage, error) {
+	first := int(last.Load()) % len(hosts)
+	readOnly := path == "/connection/list" || path == "/subscription/profile"
+	for i := range hosts {
+		idx := (first + i) % len(hosts)
+		var connected atomic.Bool
+		trace := &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }}
+		q, e := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodGet, hosts[idx]+path, nil)
+		if e != nil {
+			return nil, errors.New("Ошибка запроса")
+		}
+		q.Header.Set("X-Access-Key", c.Key)
+		q.Header.Set("X-HWID", c.HWID)
+		q.Header.Set("Accept", "application/json")
+		q.Header.Set("User-Agent", "Sota-Gateway-Lab/1.0 (Linux arm64)")
+		r, e := httpClient.Do(q)
+		if e != nil {
+			// A connect or disconnect can take effect even when its reply is lost.
+			if ctx.Err() != nil || !readOnly && connected.Load() {
+				break
+			}
+			continue
+		}
+		body, err := decodeResponse(r)
+		if err == nil {
+			last.Store(uint32(idx))
+		}
+		return body, err
 	}
+	return nil, errors.New("API Sota недоступен по HTTPS")
+}
+
+func decodeResponse(r *http.Response) (json.RawMessage, error) {
 	defer r.Body.Close()
 	b, e := io.ReadAll(io.LimitReader(r.Body, (1<<20)+1))
 	if e != nil || len(b) > 1<<20 {

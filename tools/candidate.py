@@ -38,7 +38,7 @@ def candidate(tag, version, arch, source, cache, output):
     if asset["browser_download_url"] != release_url:
         raise ValueError("release asset URL changed")
     source = source or release_url
-    if source != release_url and (urlsplit(source).scheme, urlsplit(source).netloc) != ("https", "sotacdn.com"):
+    if source != release_url and (urlsplit(source).scheme, urlsplit(source).netloc) not in (("https", "sotacdn.com"), ("https", "sotacdn.net")):
         raise ValueError("source must be the official release or HTTPS Sota CDN")
     cache.mkdir(parents=True, exist_ok=True)
     package = cache / (expected + ".deb")

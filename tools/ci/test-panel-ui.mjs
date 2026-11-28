@@ -13,7 +13,7 @@ try {
   const state = {
     hwid: "a".repeat(64), has_key: true, selected: 7, protocol: "auto",
     servers: [{ id: 7, name: "Local fixture" },{ id: 8, name: "Second fixture" }],
-    core: { core_responding: true, core_state: 0, policy_enabled: false }
+    core: { core_version: "kittencore/fixture", update: {running: false}, core_responding: true, core_state: 0, policy_enabled: false }
   };
   const chatgpt = ["domains", "cidr4"].map(kind => ({
     name: "ChatGPT", kind, url: "https://iplist.opencck.org/?format=text&data=" + kind + "&site=chatgpt.com"
@@ -30,6 +30,11 @@ try {
     let result;
     switch (method) {
       case "status": result = state; break;
+      case "core.auto": state.core.auto_core_update=params.enabled; result=params.enabled; break;
+      case "core.update":
+        state.core.update = {running:false, message:"Установлено актуальное ядро"};
+        result = state.core.update;
+        break;
       case "logs": result = ["info", "warn"].map(level => ({ level, time: "2026-01-01T12:00:00Z", message: level })); break;
       case "network.get": result = network; break;
       case "diagnostics.latency": result = {latency_ms:37}; break;
@@ -72,6 +77,14 @@ try {
   assert.deepEqual(await toolbar.allTextContents(), ["Старт", "Стоп", "Перезапуск"]);
   await page.locator("[data-language=en]").click();
   assert.deepEqual(await toolbar.allTextContents(), ["Start", "Stop", "Restart"]);
+  assert.equal(await page.locator("#core-version").textContent(), "kittencore/fixture");
+  await page.getByRole("button", {name:"Update core"}).click();
+  await page.getByText("Core is up to date", {exact:true}).waitFor();
+  const automatic=page.getByRole("checkbox",{name:"Automatically update the core daily"});
+  await automatic.check();
+  await page.waitForFunction(()=>document.getElementById("auto-core").checked && !document.getElementById("auto-core").disabled);
+  assert.equal(state.core.auto_core_update,true);
+  await automatic.uncheck();
   const boxes = await toolbar.evaluateAll(buttons => buttons.map(b => [b.offsetTop, getComputedStyle(b).backgroundColor]));
   assert.equal(new Set(boxes.map(b => b[0])).size, 1);
   const [start, stop, restart] = boxes.map(b => b[1].match(/\d+/g).map(Number));

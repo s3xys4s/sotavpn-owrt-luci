@@ -39,6 +39,7 @@ type rpcRequest struct {
 	ID               int64      `json:"id"`
 	Method           string     `json:"method"`
 	Params           struct {
+		Enabled  *bool            `json:"enabled"`
 		Offset   int              `json:"offset"`
 		Transfer string           `json:"transfer"`
 		Revision string           `json:"revision"`
@@ -129,6 +130,10 @@ func (a *app) call(ctx context.Context, q rpcRequest) (result any, callErr error
 func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr error) {
 	defer func() { a.logAction(q.Method, callErr) }()
 	switch q.Method {
+	case "core.auto":
+		return a.setAutoCore(q.Params.Enabled)
+	case "core.update":
+		return a.startCoreUpdate()
 	case "network.refresh", "network.refreshStatus":
 		if a.router == nil {
 			return nil, errors.New("Настройки сети доступны в OpenWrt")

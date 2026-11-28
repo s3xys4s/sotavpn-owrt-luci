@@ -103,7 +103,7 @@ def extract(package, output, source, expected, version, arch, baseline=BASELINE)
     if output.exists():
         raise ValueError("output exists; use a new candidate directory")
     url = urlsplit(source)
-    if url.scheme != "https" or url.hostname not in ("github.com", "sotacdn.com", "storage.sota.ac") or url.username or url.password or url.query or url.fragment:
+    if url.scheme != "https" or url.hostname not in ("github.com", "sotacdn.com", "sotacdn.net", "storage.sota.ac") or url.username or url.password or url.query or url.fragment:
         raise ValueError("expected an official HTTPS artifact source without credentials")
     if package.stat().st_size > MAX_PACKAGE or not re.fullmatch("[a-f0-9]{64}", expected):
         raise ValueError("invalid package size or digest")

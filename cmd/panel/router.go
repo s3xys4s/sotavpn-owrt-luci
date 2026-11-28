@@ -13,6 +13,7 @@ import (
 	"net/http/httptrace"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -32,6 +33,10 @@ type routerControl struct {
 	schedule      chan time.Duration
 	manualRefresh chan struct{}
 	lastRefresh   refreshReport // protected by app.mu
+	autoCore      bool
+	nextCoreCheck time.Time
+	update        coreUpdateReport
+	pendingCore   string
 	core          core.Adapter
 }
 
@@ -45,6 +50,11 @@ func (r *app) record(level, message string) {
 
 func (a *app) serveRouter() error {
 	a.router = &routerControl{core: core.Adapter{Endpoint: "/var/run/sota/core.sock", Interface: "sota0"}, schedule: make(chan time.Duration, 1), manualRefresh: make(chan struct{}, 1)}
+	a.router.loadPendingCore()
+	data, _ := os.ReadFile(filepath.Join(filepath.Dir(a.file), "core-auto-update"))
+	a.router.autoCore = string(data) == "1\n"
+	a.router.nextCoreCheck = time.Now().Add(time.Minute)
+
 	if err := os.Remove(rpcSocket); err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -65,6 +75,7 @@ func (a *app) serveRouter() error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	go a.runCoreUpdates(ctx)
 	go a.runListRefresh(ctx)
 	go a.maintainTunnel(ctx)
 	if os.Getenv("SOTA_LOCAL_RPC") == "1" {
@@ -119,7 +130,7 @@ func routerCall(method string) error {
 
 func (r *routerControl) status() (json.RawMessage, error) {
 	s, err := r.core.Status()
-	return json.Marshal(map[string]any{"controller_alive": true, "core_responding": err == nil, "core_state": s.State, "policy_enabled": policy("check") == nil})
+	return json.Marshal(map[string]any{"controller_alive": true, "core_responding": err == nil, "core_state": s.State, "core_version": s.Version, "update": r.update, "auto_core_update": r.autoCore, "policy_enabled": policy("check") == nil})
 }
 func policy(action string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -169,6 +180,9 @@ func (r *routerControl) control(op string, p json.RawMessage) (json.RawMessage, 
 			return nil, errors.New("Включите правила маршрутизации и примените настройки")
 		}
 		if err := r.releaseTun(); err != nil {
+			return nil, err
+		}
+		if err := r.activateOnConnect(); err != nil {
 			return nil, err
 		}
 		if err := r.core.Start(p); err != nil {

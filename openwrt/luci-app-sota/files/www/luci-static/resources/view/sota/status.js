@@ -7,7 +7,7 @@
 'require sota.toolbar as toolbar';
 
 var api = {};
-Object.entries({status:[], servers:[], key:['key'], connect:['id','protocol'], disconnect:[], restart:['id','protocol'], diagnostics:[], latency:[], logs:[]}).forEach(function(entry) {
+Object.entries({status:[], servers:[], key:['key'], connect:['id','protocol'], disconnect:[], restart:['id','protocol'], diagnostics:[], latency:[], updateCore:[], autoCore:["enabled"], logs:[]}).forEach(function(entry) {
 	api[entry[0]] = rpc.declare({object:'sota', method:entry[0], params:entry[1], reject:true, expect:{'':{}}});
 });
 async function call(name, ...args) {
@@ -35,6 +35,14 @@ return view.extend({
 		var stop = button('Стоп',()=>call('disconnect'));
 		var restart = button('Перезапуск',()=>connect('restart'));
 		const ping=E('output',{id:'sota-latency'},'—');
+		const coreVersion=E('output',{},'—'), updateMessage=E('output',{'aria-live':'polite'});
+		const autoCore=E('input',{type:'checkbox',change:async function(){
+   autoCore.disabled=true;
+   try { await call('autoCore',autoCore.checked); }
+   catch(e){ui.addNotification(null,E('p',{},t(e.message)),'error');}
+   finally {await refresh();autoCore.disabled=false;}
+  }});
+  const updateCore=button('Обновить ядро',()=>call('updateCore'));
 		const latency=latencyModule.latencyDisplay(ping,locale,()=>call('latency'));
 		const change=button('Переключить сервер',()=>connect('restart'));
 		let current, modeEdited=false, serverEdited=false;
@@ -76,6 +84,10 @@ return view.extend({
 				if(lastState!==s.core.core_state || current?.selected!==s.selected || current?.protocol!==s.protocol)ip.textContent='';
 				lastState=s.core.core_state;
 				current=s;
+				autoCore.checked=!!s.core.auto_core_update;
+    coreVersion.textContent=s.core.core_version||'—';
+				updateCore.disabled=!s.core.update||s.core.update.running;
+				updateMessage.textContent=t(s.core.update?.message||'');
 				selection();
 				latency(s);
 				go.disabled=running||!server.value;
@@ -96,6 +108,8 @@ return view.extend({
 		poll.add(()=>busy?Promise.resolve():refresh(),5);
 		return E('div',{},[E('link',{rel:'stylesheet',href:language.resource('sota/routes.css')}),E('h2',{},'Sota Gateway'),toolbar.row(t,[go,stop,restart]),status,account,access,
 			E('p',{},[E('label',{for:'sota-hwid'},t('HWID устройства')),E('br'),hwid]),
+			E('p',{},[t('Версия ядра')+' · ',coreVersion,' ',updateCore,' ',updateMessage]),
+   E('label',{},[autoCore,' '+t('Автоматически обновлять ядро раз в сутки')]),
 			E('p',{},[E('label',{},[t('Сервер')+' ',server]),' ',button('Обновить серверы',()=>call('servers')),' ',E('label',{},[t('Протокол')+' ',mode])]),
 			change,E('p',{},[t('Пинг через VPN (HTTPS до 1.1.1.1)')+' · ',ping]),probe,ip,E('h3',{},t('Последние события')),E('label',{},[t('Уровень')+' ',filter]),' ',E('label',{},[pause,' '+t('Пауза')]),logs]);
 	}

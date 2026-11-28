@@ -1,6 +1,6 @@
 #!/bin/sh
 case "$1" in
-	list) echo '{"status":{},"servers":{},"key":{"key":""},"connect":{"id":0,"protocol":""},"restart":{"id":0,"protocol":""},"disconnect":{},"diagnostics":{},"latency":{},"logs":{},"network":{},"refresh":{},"refreshStatus":{},"apply":{"network":{}},"readpart":{"revision":"","offset":0},"writepart":{"transfer":"","offset":0,"chunk":"","final":true}}';;
+	list) echo '{"status":{},"servers":{},"key":{"key":""},"connect":{"id":0,"protocol":""},"restart":{"id":0,"protocol":""},"disconnect":{},"diagnostics":{},"latency":{},"logs":{},"network":{},"refresh":{},"updateCore":{},"autoCore":{"enabled":true},"refreshStatus":{},"apply":{"network":{}},"readpart":{"revision":"","offset":0},"writepart":{"transfer":"","offset":0,"chunk":"","final":true}}';;
 	call)
 		case "$2" in
 			status|logs) method=$2;;
@@ -22,6 +22,8 @@ case "$1" in
 			disconnect) method=tunnel.disconnect;;
 			diagnostics) method=diagnostics.ip;;
 			latency) method=diagnostics.latency;;
+			updateCore) method=core.update;;
+			autoCore) method=core.auto;;
 			*) exit 2;;
 		esac
 		exec /usr/libexec/sota/controller -call "$method";;
