@@ -65,11 +65,23 @@ try {
   await click("#language");
   assert.equal(await run("document.documentElement.lang"),"en");
   assert.equal(await run(byId("hwid")+".value"),"");
+  const examples = byId("reconfigureExamples");
+  assert.equal(await run(examples+".querySelector('summary').textContent"),"Reconfigure in WinBox");
+  await run(examples+".open=false");
   for (const action of ["servers","reconfigure"]) {
     await click("[data-tab="+action+"]");
     const script=await run(byId("preview")+".textContent");
     assert.ok(!script.includes("/container/stop") && !script.includes("/container/start"));
     assert.ok(script.includes(action==="servers"?"/sota-ctl servers":"/terminal/ask"));
+    if (action==="reconfigure") {
+      assert.ok(await run(examples+".open"));
+      await click("#reconfigureExamples details summary");
+      const text = await run(examples+".innerText");
+      assert.ok(text.includes("/import file-name=sota-reconfigure.rsc") && text.includes("3 -> 8"));
+      assert.ok(text.includes("SOTA_PROTOCOL: auto -> vless"));
+      for (const output of ["Save changes? [y/N]","Saved. Connection settings apply on the next container start.","No changes"])
+        assert.ok(text.includes(output) && script.includes(output));
+    }
   }
   const key='qa-"$\\-fixture';
   await set("key",key); await set("server","42"); await set("mode","list");
@@ -109,6 +121,7 @@ try {
   assert.ok((await run(byId("preview")+".textContent")).includes('file="sota-routeros-arm64.tar"'));
   await click("#language");
   assert.equal(await run("document.documentElement.lang"),"ru");
+  assert.equal(await run(examples+".querySelector('summary').textContent"),"Как перенастроить в WinBox");
   await set("server","9223372036854775808");
   await run(byId("settings")+".requestSubmit()");
   assert.ok(await run(byId("error")+".textContent.includes('ID')"));
