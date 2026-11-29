@@ -137,7 +137,12 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     fail('![/system/device-mode/get container]', "Enable container in device-mode"),
     fail('![/system/device-mode/get scheduler]', "Enable scheduler in device-mode for env-based boot"),
     ...[lan,wan].map(name => fail(found("/interface","name="+quote(name))+" = 0","Missing interface: "+name)),
-    ...(fromHub ? [':local reg [/container/config/get registry-url]', fail('($reg != "") && ($reg != "https://registry-1.docker.io") && ($reg != "https://registry-1.docker.io/") && ($reg != "https://docker.io") && ($reg != "https://docker.io/")', "Choose Docker Hub in Container Settings or use a local .tar")] : [fail(found("/file","name="+quote(image))+" = 0","Upload the ARM64 .tar to Files: "+image)]),
+    ...(fromHub ? [
+      ':local reg [:tostr [/container/config/get registry-url]]',
+      ':if ($reg = "") do={ :set reg [:tostr [/container/config/get assumed-registry-url]] }',
+      fail(["docker.io","registry-1.docker.io","https://docker.io","https://docker.io/","https://registry-1.docker.io","https://registry-1.docker.io/"]
+        .map(host => '($reg != '+quote(host)+')').join(" && "), "Choose Docker Hub in Container Settings or use a local .tar")
+    ] : [fail(found("/file","name="+quote(image))+" = 0","Upload the ARM64 .tar to Files: "+image)]),
     ...(hasDomain ? [fail('![/ip/dns/get allow-remote-requests]', "Domain rules require the router to serve DNS to LAN clients")] : []),
     ':put "Router prerequisites OK"'
   ];
