@@ -1,4 +1,4 @@
-package main
+package coreupdate
 
 import (
 	"archive/tar"
@@ -88,7 +88,7 @@ type fixtureUpdateTransport func(*http.Request) (*http.Response, error)
 
 func (f fixtureUpdateTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-func TestCorePackageDigestAndIdempotentRequest(t *testing.T) {
+func TestCorePackageDigest(t *testing.T) {
 	saved := updateClient
 	t.Cleanup(func() { updateClient = saved })
 	const content = "package fixture"
@@ -103,16 +103,12 @@ func TestCorePackageDigestAndIdempotentRequest(t *testing.T) {
 		ok     bool
 	}{{digestFixture([]byte(content)), true}, {digestFixture(nil), false}} {
 		path := filepath.Join(t.TempDir(), "candidate.deb")
-		err := downloadCorePackage(context.Background(), path, coreRelease{PackageHash: tc.digest})
+		err := arm64.downloadCorePackage(context.Background(), path, Release{PackageHash: tc.digest})
 		if (err == nil) != tc.ok {
 			t.Fatalf("digest verification: %v", err)
 		}
 	}
-	a := app{router: &routerControl{update: coreUpdateReport{Running: true}}}
-	result, err := a.startCoreUpdate()
-	if err != nil || !result.(coreUpdateReport).Running {
-		t.Fatal("failed to coalesce running update")
-	}
+
 }
 
 func TestResumeCDNTransfer(t *testing.T) {
@@ -139,7 +135,7 @@ func TestResumeCDNTransfer(t *testing.T) {
 			}
 			return &http.Response{StatusCode: 206, ContentLength: length, Header: hdr, Body: io.NopCloser(strings.NewReader(body))}, nil
 		})}
-		var transfer coreTransfer
+		transfer := coreTransfer{url: coreCDN}
 		var out bytes.Buffer
 		retry, err := transfer.readChunk(context.Background(), &out)
 		if !retry || err == nil || transfer.offset != 3 {

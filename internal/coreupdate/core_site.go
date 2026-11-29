@@ -1,4 +1,4 @@
-package main
+package coreupdate
 
 import (
 	"archive/tar"
@@ -26,25 +26,25 @@ const metadataLimit = 256 << 10
 var buildVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+\+([1-9][0-9]{0,8})$`)
 var errSiteMetadata = errors.New("Некорректные метаданные пакета Sota")
 
-func siteRelease(ctx context.Context) (coreRelease, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, coreCDN, nil)
+func (src source) siteRelease(ctx context.Context) (Release, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src.url, nil)
 	if err != nil {
-		return coreRelease{}, err
+		return Release{}, err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", metadataLimit-1))
 	resp, err := updateClient.Do(req)
 	if err != nil {
-		return coreRelease{}, errors.New("Не удалось скачать пакет с сайта Sota")
+		return Release{}, errors.New("Не удалось скачать пакет с сайта Sota")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 && resp.StatusCode != 206 {
-		return coreRelease{}, fmt.Errorf("Sota CDN HTTP %d", resp.StatusCode)
+		return Release{}, fmt.Errorf("Sota CDN HTTP %d", resp.StatusCode)
 	}
-	return readSiteMetadata(io.LimitReader(resp.Body, metadataLimit))
+	return src.readSiteMetadata(io.LimitReader(resp.Body, metadataLimit))
 }
 
-func readSiteMetadata(input io.Reader) (coreRelease, error) {
-	var result coreRelease
+func (src source) readSiteMetadata(input io.Reader) (Release, error) {
+	var result Release
 	var prefix [8]byte
 	if _, e := io.ReadFull(input, prefix[:]); e != nil || string(prefix[:]) != "!<arch>\n" {
 		return result, errSiteMetadata
@@ -59,7 +59,7 @@ func readSiteMetadata(input io.Reader) (coreRelease, error) {
 			if e != nil || int64(len(b)) != size {
 				return result, errSiteMetadata
 			}
-			return controlMetadata(b)
+			return src.controlMetadata(b)
 		}
 		if name != "debian-binary" || size != 4 {
 			return result, errSiteMetadata
@@ -83,8 +83,8 @@ func readDebHeader(r io.Reader) (string, int64, error) {
 	return strings.TrimRight(string(header[:16]), " /"), size, nil
 }
 
-func controlMetadata(data []byte) (coreRelease, error) {
-	var c coreRelease
+func (src source) controlMetadata(data []byte) (Release, error) {
+	var c Release
 	gz, e := gzip.NewReader(bytes.NewReader(data))
 	if e != nil {
 		return c, errSiteMetadata
@@ -132,7 +132,7 @@ func controlMetadata(data []byte) (coreRelease, error) {
 	}
 	match := buildVersion.FindStringSubmatch(c.Version)
 	digest, e := hex.DecodeString(c.CoreMD5)
-	if pkg != "sotavpn" || arch != "arm64" || match == nil || e != nil || len(digest) != md5.Size {
+	if pkg != "sotavpn" || arch != src.arch || match == nil || e != nil || len(digest) != md5.Size {
 		return c, errSiteMetadata
 	}
 	c.Build, _ = strconv.Atoi(match[1])
@@ -150,13 +150,13 @@ func fileDigests(path string) (string, string, error) {
 	return hex.EncodeToString(sha.Sum(nil)), hex.EncodeToString(md.Sum(nil)), e
 }
 
-func verifyCoreELF(path string) error {
+func (src source) verifyCoreELF(path string) error {
 	f, e := elf.Open(path)
 	if e != nil {
 		return errSiteMetadata
 	}
 	defer f.Close()
-	if f.Class != elf.ELFCLASS64 || f.Machine != elf.EM_AARCH64 || (f.Type != elf.ET_EXEC && f.Type != elf.ET_DYN) {
+	if f.Class != elf.ELFCLASS64 || f.Machine != src.machine || (f.Type != elf.ET_EXEC && f.Type != elf.ET_DYN) {
 		return errSiteMetadata
 	}
 	for _, p := range f.Progs {

@@ -92,3 +92,18 @@ func TestDomainExceptionTargets(t *testing.T) {
 		t.Fatal(route, excluded)
 	}
 }
+
+func TestRenamedRussianPreset(t *testing.T) {
+	custom := sourceList{URL: "https://example.com/list"}
+	for _, tc := range []struct{ before, after []sourceList }{
+		{[]sourceList{custom}, []sourceList{custom}},
+		{[]sourceList{{URL: previousRussianURL, Text: "saved"}, custom}, []sourceList{{URL: russianPreset.URL, Text: "saved"}, custom}},
+		{[]sourceList{{URL: previousRussianURL}, {URL: russianPreset.URL}, custom}, []sourceList{{URL: russianPreset.URL}, custom}},
+	} {
+		d := routeDocument{PresetVersion: 2, DefaultsInstalled: true, Exceptions: storedExceptions{Lists: tc.before}}
+		upgradePresets(&d)
+		if !slices.Equal(d.Exceptions.Lists, tc.after) {
+			t.Fatal(d.Exceptions.Lists)
+		}
+	}
+}

@@ -1,0 +1,112 @@
+import assert from "node:assert/strict";
+import {spawn} from "node:child_process";
+import fs from "node:fs/promises";
+import {tmpdir} from "node:os";
+import path from "node:path";
+import {setTimeout as delay} from "node:timers/promises";
+
+const page = new URL("../docs/mikrotik-configurator.html", import.meta.url).href;
+const home = await fs.mkdtemp(path.join(tmpdir(), "sota-configurator-"));
+const downloads = path.join(home, "downloads");
+await fs.mkdir(downloads);
+const binary = process.env.CHROME || (process.platform === "win32"
+  ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "chromium");
+const chrome = spawn(binary, ["--headless", "--disable-gpu", "--no-first-run", "--disable-extensions",
+  "--disable-background-networking", "--remote-debugging-port=0", "--user-data-dir="+home, "about:blank"],
+  {stdio:"ignore", windowsHide:true});
+const exit = new Promise(resolve => {chrome.once("exit",resolve); chrome.once("error",resolve);});
+let ws;
+async function until(check) {
+  for (let attempt=0; attempt<100; attempt++) {
+    const result = await check();
+    if (result) return result;
+    await delay(100);
+  }
+  throw Error("Browser check timed out");
+}
+try {
+  const port = await until(() => fs.readFile(path.join(home,"DevToolsActivePort"),"utf8")
+    .then(text=>text.split("\n")[0],()=>false));
+  const targets = await (await fetch("http://127.0.0.1:"+port+"/json/list")).json();
+  ws = new WebSocket(targets.find(t=>t.type==="page").webSocketDebuggerUrl);
+  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
+  let seq=0;
+  const pending=new Map(), network=[];
+  ws.onmessage = event=>{
+    const msg=JSON.parse(event.data);
+    if (msg.method==="Network.requestWillBeSent" && /^https?:/.test(msg.params.request.url)) network.push(msg.params.request.url);
+    const finish=pending.get(msg.id);
+    if (finish) { pending.delete(msg.id); finish(msg); }
+  };
+  async function send(method,params={}) {
+    const id=++seq;
+    const result=new Promise(resolve=>pending.set(id,resolve));
+    ws.send(JSON.stringify({id,method,params}));
+    const msg=await result;
+    if (msg.error) throw Error(msg.error.message);
+    return msg.result;
+  }
+  async function run(expression) {
+    const result=await send("Runtime.evaluate",{expression,returnByValue:true,awaitPromise:true});
+    if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+    return result.result.value;
+  }
+  await send("Network.enable");
+  await send("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+  await send("Browser.setDownloadBehavior",{behavior:"allow",downloadPath:downloads});
+  await send("Page.navigate",{url:page});
+  await until(()=>run('document.getElementById("preview")?.textContent.includes("Router prerequisites OK")'));
+  const byId=id=>"document.getElementById("+JSON.stringify(id)+")";
+  const set=(id,value)=>run(byId(id)+".value="+JSON.stringify(value)+";"+byId(id)+".dispatchEvent(new Event('input',{bubbles:true}))");
+  const click=selector=>run("document.querySelector("+JSON.stringify(selector)+").click()");
+  assert.ok(await run("document.querySelector('[data-tab=install]').disabled"));
+  await click("[data-tab=stop]");
+  assert.ok(await run(byId("preview")+".textContent.includes('SOTA_LAN_CIDR')"));
+  await click("#language");
+  assert.equal(await run("document.documentElement.lang"),"en");
+  assert.match(await run(byId("hwid")+".value"),/^[a-f0-9]{64}$/);
+  const key='qa-"$\\-fixture';
+  await set("key",key); await set("server","42"); await set("mode","list");
+  await run("document.getElementById('preset').value='YouTube';document.getElementById('preset').dispatchEvent(new Event('change'))");
+  assert.ok(await run(byId("include")+".value.includes('*.googlevideo.com')"));
+  await run("(()=>{const dt=new DataTransfer();dt.items.add(new File(['198.51.100.9/24\\n*.example.org'],'dest.txt'));const el=document.querySelector('[data-target=include]');el.files=dt.files;el.dispatchEvent(new Event('change'));})()");
+  await until(()=>run(byId("include")+".value.includes('*.example.org')"));
+  await set("exclude","api.example.org");
+  await run(byId("settings")+".requestSubmit()");
+  assert.ok(await run(byId("preview")+".textContent.includes('••••••••')"));
+  assert.ok(!await run(byId("preview")+".textContent.includes('fixture')"));
+  await click("#download");
+  const rsc=await until(()=>fs.readFile(path.join(downloads,"sota-install.rsc"),"utf8").catch(()=>false));
+  assert.ok(rsc.includes('key=SOTA_ACCESS_KEY value="'+key.replace(/[\\$"]/g,c=>"\\"+c)+'"'));
+  await run("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async s=>{window.copiedScript=s}}})");
+  await click("#copy");
+  await until(()=>run("typeof window.copiedScript==='string'"));
+  assert.equal(await run("window.copiedScript"),rsc);
+  assert.ok(rsc.includes("address=198.51.100.0/24"));
+  assert.ok(rsc.indexOf("/ip/dns/cache/flush")>rsc.lastIndexOf("/ip/dns/static/add"));
+  assert.ok(rsc.indexOf("/ip/dns/cache/flush")<rsc.indexOf("jump-target=sota-policy",rsc.indexOf("/ip/dns/cache/flush")));
+  assert.ok(rsc.indexOf("^api[.]example[.]org")<rsc.indexOf("^.+[.]example[.]org"));
+  assert.match(rsc,/root-dir=sota-work\/root .*logging=no/);
+  assert.ok(rsc.includes("tmpfs=/run/sota-core:256M:0700"));
+  assert.ok(rsc.includes('remote-image="s3xys4s/sotavpn-routeros:latest"'));
+  assert.ok(!rsc.includes("Upload the ARM64 .tar"));
+  await set("repository","example/project:v2"); await run(byId("settings")+".requestSubmit()");
+  assert.ok((await run(byId("preview")+".textContent")).includes('remote-image="example/project:v2"'));
+  await set("repository","example/project; /system/reboot"); await run(byId("settings")+".requestSubmit()");
+  assert.ok(await run("document.querySelector('[data-tab=install]').disabled"));
+  await set("imageSource","file"); await run(byId("settings")+".requestSubmit()");
+  assert.ok((await run(byId("preview")+".textContent")).includes('file="sota-routeros-arm64.tar"'));
+  await click("#language");
+  assert.equal(await run("document.documentElement.lang"),"ru");
+  await set("server","9223372036854775808");
+  await run(byId("settings")+".requestSubmit()");
+  assert.ok(await run(byId("error")+".textContent.includes('ID')"));
+  assert.ok(await run("document.querySelector('[data-tab=install]').disabled"));
+  await send("Emulation.setDeviceMetricsOverride",{width:375,height:780,deviceScaleFactor:1,mobile:true});
+  assert.ok(await run("document.documentElement.scrollWidth<=innerWidth"));
+  assert.deepEqual(network,[]);
+  console.log("PASS offline file, RU/EN, mobile, key handling, validation, TXT, presets, CIDR, exceptions and .rsc download");
+} finally {
+  ws?.close();chrome.kill();await exit;
+  await fs.rm(home,{recursive:true,force:true,maxRetries:5,retryDelay:150});
+}

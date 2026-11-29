@@ -1,0 +1,142 @@
+{
+  "date": "2026-11-23",
+  "routeros": "CHR 7.24.6 ARM64",
+  "image_sha256": "c66b1d42304d666f510a5ba2d4112c1eb62ddd7c33b432f5b78bbc65111b0784",
+  "before_controls": {
+    "three_redundant_starts": {
+      "seconds": 30.6,
+      "sectors": 1000,
+      "bytes": 512000,
+      "requests": 73
+    },
+    "persistent_stop": {
+      "seconds": 23.57,
+      "sectors": 480,
+      "bytes": 245760,
+      "requests": 32
+    },
+    "three_redundant_stops": {
+      "seconds": 22.88,
+      "sectors": 496,
+      "bytes": 253952,
+      "requests": 45
+    },
+    "three_starts_two_stops": {
+      "seconds": 50.88,
+      "sectors": 1936,
+      "bytes": 991232,
+      "requests": 137
+    }
+  },
+  "intermediate_with_fresh_observer_logins": {
+    "three_redundant_starts": {
+      "seconds": 21.48,
+      "sectors": 224,
+      "bytes": 114688,
+      "requests": 21
+    },
+    "vpn_12_MiB": {
+      "seconds": 147.21,
+      "sectors": 40,
+      "bytes": 20480,
+      "requests": 4
+    },
+    "persistent_stop": {
+      "seconds": 23.42,
+      "sectors": 192,
+      "bytes": 98304,
+      "requests": 18
+    },
+    "three_redundant_stops": {
+      "seconds": 21.48,
+      "sectors": 232,
+      "bytes": 118784,
+      "requests": 22
+    },
+    "three_starts_two_stops": {
+      "seconds": 42.34,
+      "sectors": 680,
+      "bytes": 348160,
+      "requests": 64
+    },
+    "unchanged_deploy": {
+      "seconds": 25.25,
+      "sectors": 840,
+      "bytes": 430080,
+      "requests": 79
+    },
+    "vpn_idle": {
+      "seconds": 300.22,
+      "sectors": 40,
+      "bytes": 20480,
+      "requests": 4
+    }
+  },
+  "ssh_control_bytes": {
+    "no_guest_commands": 0,
+    "three_read_only_new_connections": 53248,
+    "three_starts_after_settle": 122880,
+    "open_ssh_master": 0,
+    "three_read_only_multiplexed": 0
+  },
+  "previously_published": {
+    "vpn_12_MiB": {
+      "bytes": 4096
+    },
+    "vpn_idle": {
+      "bytes": 0
+    }
+  },
+  "ssh_control_close_first_40s": {
+    "bytes": 20480,
+    "events_bytes": [
+      16384,
+      4096
+    ]
+  },
+  "final": {
+    "three_redundant_starts": {
+      "seconds": 45.15,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "vpn_12_MiB": {
+      "seconds": 172.54,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "persistent_stop": {
+      "seconds": 48.16,
+      "sectors": 40,
+      "bytes": 20480,
+      "requests": 4
+    },
+    "three_redundant_stops": {
+      "seconds": 45.15,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "three_starts_two_stops": {
+      "seconds": 78.27,
+      "sectors": 168,
+      "bytes": 86016,
+      "requests": 16
+    },
+    "unchanged_deploy": {
+      "seconds": 46.13,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "vpn_idle": {
+      "seconds": 300.88,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    }
+  },
+  "final_vpn_verified": true
+}

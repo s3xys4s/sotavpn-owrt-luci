@@ -18,7 +18,7 @@ type servicePreset struct {
 	versionAdded int
 }
 
-const currentPresetVersion = 2
+const currentPresetVersion = 3
 
 var servicePresets, presetSeeds = buildPresetCatalog()
 
@@ -29,7 +29,9 @@ var russianRules string
 
 var russianFile = storedRuleFile{Name: russianName, Text: russianRules}
 
-var russianPreset = servicePreset{Name: "Российские сайты", Kind: "mixed", URL: "https://raw.githubusercontent.com/s3xys4s/sotavpn-owrt-luci/master/cmd/panel/presets/sota-ru.txt"}
+const previousRussianURL = "https://raw.githubusercontent.com/s3xys4s/sotavpn-owrt-luci/master/cmd/panel/presets/sota-ru.txt"
+
+var russianPreset = servicePreset{Name: "Российские сайты", Kind: "mixed", URL: "https://raw.githubusercontent.com/s3xys4s/sotavpn-router/master/cmd/panel/presets/sota-ru.txt"}
 var telegramPreset = servicePreset{Name: "Telegram", Kind: "cidr4", URL: "https://core.telegram.org/resources/cidr.txt", versionAdded: 1}
 
 //go:embed presets/telegram.txt
@@ -147,6 +149,16 @@ func upgradePresets(doc *routeDocument) {
 	for _, preset := range servicePresets {
 		if !doc.DefaultsInstalled || preset.versionAdded > doc.PresetVersion {
 			add(&doc.Lists, preset)
+		}
+	}
+	rows := doc.Exceptions.Lists
+	if slices.ContainsFunc(rows, func(row sourceList) bool { return row.URL == russianPreset.URL }) {
+		doc.Exceptions.Lists = slices.DeleteFunc(rows, func(row sourceList) bool { return row.URL == previousRussianURL })
+	} else {
+		for i := range rows {
+			if rows[i].URL == previousRussianURL {
+				rows[i].URL = russianPreset.URL
+			}
 		}
 	}
 	if !doc.DefaultsInstalled {

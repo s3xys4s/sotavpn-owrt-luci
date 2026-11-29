@@ -1,0 +1,61 @@
+# MikroTik development SDK
+
+[Русский](README.md)
+
+The SDK builds an OCI image containing an env-configured Go supervisor. A local RouterOS CHR 7.24.6 VM routes one IPv4 LAN client through the container. QEMU user networking provides WAN. A separate bridge and a Linux network namespace provide the client LAN. This runs alongside the OpenWrt lab.
+
+## Install with WinBox
+
+Save the [offline configurator](../docs/mikrotik-configurator.html) and open the HTML file in a browser. Under **Router and image**, keep `s3xys4s/sotavpn-routeros:latest` or enter another Docker Hub `namespace/image:tag`. The Check script verifies that RouterOS uses Docker Hub. For offline image import, select the local archive option and upload `sota-routeros-arm64.tar` to Files. Enter the subscription key, numeric Sota server ID and client IPv4 address or subnet. Check the LAN and WAN interfaces. Generate the commands, then run Check and Install in New Terminal or download the individual `.rsc` files. Reopen the page to get the service controls without entering the key.
+
+The generator targets one installation on ARM64 RouterOS 7.24.x or newer in the 7.x series, with the Container package and container and scheduler device modes enabled. Domain routing requires clients to query this router. Static FWD entries use the router's current resolver, including configured DoH. Direct exceptions take priority. Domains sharing an IP can share a route. Use fresh DNS queries and new connections to check changes. IPv6 follows existing router policy. Review custom firewalls, VRFs and L3 hardware offload for compatibility. The downloaded Install script contains the key. Delete it from Files after importing. After an interrupted installation, run Uninstall before retrying. Immutable image layers remain in `sota-image-layers`.
+
+Installing domain rules flushes the RouterOS DNS cache once. The next client lookup then populates the new address lists even for names resolved before installation. If an application still has its own cached address, refresh that client cache or wait for expiry.
+
+The factory-image CHR regression installs the browser downloads, checks each of the five service presets and their combination, and measures runtime disk writes. [Recorded results](benchmarks/chr-arm64-clean-install.json)
+
+## Download the engine into RAM
+
+On each container start the supervisor downloads the official Linux package for its CPU into an executable tmpfs at `/run/sota-core`. It extracts only `kittend`, deletes the package, verifies the executable and checks its IPC handshake before connecting. The same process reuses this executable on VPN reconnects. A CDN failure triggers retries. The Stop script restores ordinary WAN.
+
+The generator sets `tmpfs=/run/sota-core:256M:0700` and `logging=no`. The tmpfs limit is 256 MiB. For ARM64 release `1.9.1+2205`, the download is 47,872,154 bytes and the retained executable is 54,001,848 bytes. Allow additional memory for processes and network buffers. Disk-backed swap can page tmpfs data to storage. With Docker use `--read-only --tmpfs /run/sota-core:rw,exec,nosuid,nodev,size=256m --shm-size=16m --log-driver=none` alongside your TUN and networking options. Use the generator’s Status script or run `/sota core-status` in the container to see the release or retry reason.
+
+Run `make package` to build the OCI image, verify its layers and generate the installer and source ZIPs in `build/mikrotik/`. On a running lab, `sudo make test-core-boot` measures CHR system disk writes across a cold download and checks client TCP/UDP egress.
+
+The OCI image ships the supervisor, system networking utilities, libraries and CA certificates. After `skopeo login docker.io`, publish your ARM64 archive with `skopeo copy oci-archive:build/mikrotik/sota-routeros-arm64.tar docker://docker.io/USER/REPO:arm64`. Substitute your own repository. To upgrade an existing configurator installation, use its Uninstall script and then install the new image with the new Install script.
+
+## Run the development lab
+
+Build on native ARM64 or x86-64 Linux using Go 1.23+, Python 3.9+, make, iproute2, nftables and the distribution Mozilla CA certificates. For the lab install KVM/QEMU, python3-pexpect, OpenSSH, curl, unzip and util-linux. ARM64 needs the AArch64 EFI firmware (Debian/Ubuntu: qemu-efi-aarch64), x86-64 uses the default QEMU PC firmware. If ARM firmware is installed outside the distribution path, pass `CHR_EFI=/path/to/QEMU_EFI.fd` using `sudo env` when running `make lab-up`. The ARM64 image and data path have been exercised on CHR. Hardware performance and flash writes require a physical device.
+
+```sh
+make build
+sudo make lab-up
+# Edit ~/sota-lab.json as the current user with the JSON below, then secure it.
+chmod 600 ~/sota-lab.json
+```
+
+```json
+{"SOTA_ACCESS_KEY":"<subscription key>","SOTA_SERVER_ID":"<numeric server ID>","SOTA_PROTOCOL":"auto","SOTA_AUTOSTART":"1"}
+```
+
+```sh
+sudo env SOTA_ENV_FILE="$HOME/sota-lab.json" make deploy
+sudo make test
+sudo make stop
+sudo make start
+sudo make status
+sudo make lab-down
+```
+
+The OCI archive is `build/mikrotik/sota-routeros-<arch>.tar`. State for the lab lives outside the checkout under `/var/lib/sota-chr-sdk`. SSH management is bound to localhost on port 22361. First boot provisions the official Container package and confirms device mode by power-cycling the VM. The SDK targets its own isolated VM.
+
+RouterOS selects the client by source and incoming interface. The container's `SOTA_LAN_CIDR` matches that source subnet. The lab sets it to `192.0.2.10/32`. Upstream API and transport connections use ordinary WAN. Runtime socket, status and upstream state live in `/dev/shm`. RouterOS stores the image and env configuration. Router administrators can see the configured env values.
+
+RouterOS keeps the image layers in `sota-sdk-layers`. The container's writable layer, archive staging area and temporary env import use the `sota-sdk-ram` RAM disk, capped at 32 MiB. RouterOS recreates the writable filesystem from the local layers after reboot. On boot, `sota-sdk-boot` reads `SOTA_AUTOSTART` from the container env. The default `1` starts the VPN. With `0`, the client uses ordinary WAN and the container stays stopped. Start and Stop switch a dynamic RouterOS address-list entry in RAM and control the container process. A reboot clears the manual selection. Loss of a running VPN gateway leaves the selected client without external connectivity until recovery. Redeploying the same settings preserves the runtime selection. When the scheduler is unavailable, deploy applies the env default to native container autostart and the initial routing policy. Run deploy again after editing the env in that mode.
+
+Run `sudo make measure-writes` with the lab VPN active to compare the RouterOS sector counter with QEMU writes to the system disk. The SDK reuses its SSH transport for up to ten idle minutes. A separate observer stays connected for the whole measurement to avoid recording a login at each sample boundary. The benchmark exercises 12 MiB of HTTPS traffic, repeated commands, real mode changes and five minutes of idle time. Supplying the same `SOTA_ENV_FILE` also measures a no-change deploy. The command fails if either counter source reports a write in any measured interval. All seven intervals recorded zero write operations on CHR 7.24.6. [Recorded disk counters](benchmarks/chr-arm64-runtime.json)
+
+`SOTA_HWID` can be supplied as a 64-character hex ID; the lab generates a stable ID if omitted. `SOTA_PROTOCOL` accepts `auto`, `vless` and `hysteria2`. To use a controlled encrypted test endpoint, supply `SOTA_PROFILE_JSON` in place of subscription credentials. `SOTA_DEBUG=1` enables RouterOS container output on deploy. The default is `logging=no`.
+
+The regression requires a real, distinguishable VPN exit: it compares client HTTPS and UDP/STUN, exercises DNS, checks independent outage probes, and reboots CHR with Start and Stop selected. An optional `SOTA_EXPECT_EGRESS` narrows the acceptable VPN IP range. The test leaves the VPN active. The lab tests IPv4 and ordinary forwarded client DNS. Domain lists and production RouterOS IPv6 policy are separate from this prototype.

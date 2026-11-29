@@ -44,8 +44,8 @@ def layer(root, files, directories):
     return blob(root, "layer.v1.tar+gzip", gzip.compress(raw, compresslevel=6, mtime=0)), "sha256:" + sha(raw)
 
 
-def manifest(root, layers, config):
-    conf = {"architecture": "arm64", "os": "linux",
+def manifest(root, layers, config, arch="arm64"):
+    conf = {"architecture": arch, "os": "linux",
             "rootfs": {"type": "layers", "diff_ids": [diff for _, diff in layers]}, "config": config}
     obj = {"schemaVersion": 2, "mediaType": "application/vnd.oci.image.manifest.v1+json",
            "config": blob(root, "config.v1+json", encoded(conf)), "layers": [desc for desc, _ in layers]}

@@ -1,0 +1,237 @@
+{
+  "started_utc": "2026-11-23T11:34:34+00:00",
+  "phases": {
+    "vpn_load": {
+      "utc": "2026-11-23T11:34:35+00:00",
+      "sec": 126.5,
+      "n": 64,
+      "ros_write_sectors": 8,
+      "qemu_write_bytes": 4096,
+      "qemu_write_ops": 1,
+      "container_bytes": {
+        "min": 58589184,
+        "median": 62238720,
+        "max": 64651264
+      },
+      "guest_free_bytes": {
+        "min": 486158336,
+        "median": 488493056,
+        "max": 492429312
+      },
+      "guest_cpu_percent": {
+        "min": 0,
+        "median": 0,
+        "max": 11
+      }
+    },
+    "manual_stop": {
+      "utc": "2026-11-23T11:36:44+00:00",
+      "sec": 2,
+      "n": 2,
+      "ros_write_sectors": 248,
+      "qemu_write_bytes": 126976,
+      "qemu_write_ops": 18,
+      "container_bytes": {
+        "min": 397312,
+        "median": 32524288,
+        "max": 64651264
+      },
+      "guest_free_bytes": {
+        "min": 486690816,
+        "median": 503617536,
+        "max": 520544256
+      },
+      "guest_cpu_percent": {
+        "min": 0,
+        "median": 30,
+        "max": 60
+      }
+    },
+    "wan_load": {
+      "utc": "2026-11-23T11:36:48+00:00",
+      "sec": 98.38,
+      "n": 50,
+      "ros_write_sectors": 72,
+      "qemu_write_bytes": 36864,
+      "qemu_write_ops": 5,
+      "container_bytes": {
+        "min": 0,
+        "median": 0,
+        "max": 397312
+      },
+      "guest_free_bytes": {
+        "min": 520318976,
+        "median": 520636416,
+        "max": 521072640
+      },
+      "guest_cpu_percent": {
+        "min": 0,
+        "median": 0,
+        "max": 3
+      }
+    },
+    "wan_idle": {
+      "utc": "2026-11-23T11:38:58+00:00",
+      "sec": 301.08,
+      "n": 151,
+      "ros_write_sectors": 0,
+      "qemu_write_bytes": 0,
+      "qemu_write_ops": 0,
+      "container_bytes": {
+        "min": 0,
+        "median": 0,
+        "max": 0
+      },
+      "guest_free_bytes": {
+        "min": 520482816,
+        "median": 520548352,
+        "max": 520581120
+      },
+      "guest_cpu_percent": {
+        "min": 0,
+        "median": 0,
+        "max": 2
+      }
+    },
+    "three_starts_two_stops": {
+      "utc": "2026-11-23T11:47:10+00:00",
+      "sec": 24.08,
+      "n": 13,
+      "ros_write_sectors": 1512,
+      "qemu_write_bytes": 774144,
+      "qemu_write_ops": 102,
+      "container_bytes": {
+        "min": 0,
+        "median": 2801664,
+        "max": 5079040
+      },
+      "guest_free_bytes": {
+        "min": 471937024,
+        "median": 494391296,
+        "max": 502837248
+      },
+      "guest_cpu_percent": {
+        "min": 0,
+        "median": 11,
+        "max": 45
+      }
+    },
+    "vpn_idle": {
+      "utc": "2026-11-23T11:48:04+00:00",
+      "sec": 301,
+      "n": 151,
+      "ros_write_sectors": 0,
+      "qemu_write_bytes": 0,
+      "qemu_write_ops": 0,
+      "container_bytes": {
+        "min": 34516992,
+        "median": 35405824,
+        "max": 35917824
+      },
+      "guest_free_bytes": {
+        "min": 466313216,
+        "median": 466747392,
+        "max": 467750912
+      },
+      "guest_cpu_percent": {
+        "min": 0,
+        "median": 0,
+        "max": 4
+      }
+    }
+  },
+  "measurements": {
+    "vpn": [
+      {
+        "direction": "down",
+        "seconds": 18.442677,
+        "bytes": 2097152,
+        "mbps": 0.9097
+      },
+      {
+        "direction": "up",
+        "seconds": 24.309235,
+        "bytes": 2097152,
+        "mbps": 0.6902
+      },
+      {
+        "direction": "up",
+        "seconds": 24.164838,
+        "bytes": 2097152,
+        "mbps": 0.6943
+      },
+      {
+        "direction": "down",
+        "seconds": 16.718823,
+        "bytes": 2097152,
+        "mbps": 1.0035
+      },
+      {
+        "direction": "down",
+        "seconds": 17.732069,
+        "bytes": 2097152,
+        "mbps": 0.9462
+      },
+      {
+        "direction": "up",
+        "seconds": 23.358598,
+        "bytes": 2097152,
+        "mbps": 0.7182
+      }
+    ],
+    "wan": [
+      {
+        "direction": "down",
+        "seconds": 15.844989,
+        "bytes": 2097152,
+        "mbps": 1.0588
+      },
+      {
+        "direction": "up",
+        "seconds": 15.478096,
+        "bytes": 2097152,
+        "mbps": 1.0839
+      },
+      {
+        "direction": "up",
+        "seconds": 17.178012,
+        "bytes": 2097152,
+        "mbps": 0.9767
+      },
+      {
+        "direction": "down",
+        "seconds": 16.807292,
+        "bytes": 2097152,
+        "mbps": 0.9982
+      },
+      {
+        "direction": "down",
+        "seconds": 17.012681,
+        "bytes": 2097152,
+        "mbps": 0.9862
+      },
+      {
+        "direction": "up",
+        "seconds": 15.445086,
+        "bytes": 2097152,
+        "mbps": 1.0862
+      }
+    ]
+  },
+  "version": "7.24.6 (long-term)",
+  "arch": "arm64",
+  "vcpu": "1",
+  "ram_bytes": "805306368",
+  "license": "free",
+  "container_build": "sota-sdk-c66b1d42304d666f",
+  "target": "speed.cloudflare.com",
+  "https_ip_pinned_across_modes": true,
+  "size_bytes_per_request": 2097152,
+  "runs_each": 3,
+  "sampling_period_sec": 2,
+  "distinct_wan_and_vpn_verified": true,
+  "distinct_vpn_exits_during_three_starts": 3,
+  "vpn_restored": true,
+  "end_condition": "container running; client HTTPS and UDP/STUN share an exit distinct from direct WAN",
+  "finished_utc": "2026-11-23T11:53:06+00:00"
+}

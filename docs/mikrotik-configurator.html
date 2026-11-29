@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="color-scheme" content="light">
+<title>Sota Gateway · MikroTik</title>
+<style>
+:root{--ink:#172a28;--green:#086757;--accent:#b9f2d0;--line:#ced9d4;--paper:#f4f6f3;--muted:#50665f;--mono:"IBM Plex Mono",Consolas,monospace;font:16px/1.5 "Inter","Segoe UI",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button,.file{border:1px solid var(--line);border-radius:7px;background:white;padding:.5rem .85rem;font-weight:600;font-size:.88rem}button:hover:enabled,.file:hover{border-color:var(--green)}button:focus-visible,summary:focus-visible,.file:focus-within{outline:3px solid #159c79;outline-offset:3px}button:disabled{cursor:default;opacity:.45}.wrap{max-width:1230px;margin:auto;padding:0 34px}
+header{background:#163c34;color:#f3f8f4}header .wrap{height:64px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:18px;font-weight:700;letter-spacing:-.5px;display:flex;align-items:center;gap:10px}.hex{width:25px;height:27px;background:var(--accent);clip-path:polygon(50% 0,96% 25%,96% 75%,50% 100%,4% 75%,4% 25%);display:grid;place-items:center;color:#183b32;font-size:16px}.lang{background:transparent;color:#e7f5ed;border-color:#5b776c;font:600 13px var(--mono)}.intro{padding:30px 0 23px}.intro h1{font-size:clamp(29px,4.2vw,48px);letter-spacing:-.055em;line-height:1.09;margin:0 0 10px}.intro p,.hint{color:var(--muted);margin:0}.layout{display:grid;grid-template-columns:minmax(330px,.92fr) minmax(380px,1.08fr);gap:24px;align-items:start;padding-bottom:2rem}
+.panel{background:#fff;border:1px solid var(--line);border-radius:13px;overflow:hidden}.part{padding:19px 22px}.part+.part{border-top:1px solid var(--line)}h2,h3{line-height:1.2;margin:0 0 14px;letter-spacing:-.035em}h2{font-size:23px}h3,summary{font-size:18px;font-weight:650}summary{cursor:pointer}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wide{grid-column:1/-1}label{display:block;font-weight:600;font-size:.88rem}input:not([type=checkbox]),select,textarea{display:block;width:100%;min-width:0;border:1px solid #b7c8bf;border-radius:6px;background:#fcfdfc;padding:8px 10px;margin-top:4px;font:14px/1.45 var(--mono)}input:focus,select:focus,textarea:focus{outline:2px solid #168367;outline-offset:1px}textarea{resize:vertical}.tick{display:flex;align-items:center;gap:8px;font-size:14px}.tick input{accent-color:var(--green);width:16px;height:16px}.hint{font-size:13px;line-height:1.45}.tight{margin-top:10px}.primary{background:var(--green);color:white;border-color:var(--green);padding:10px 16px}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:8px}.file{position:relative;cursor:pointer;font-size:13px;padding:4px 8px}.file input{position:absolute;inset:0;opacity:0;cursor:pointer}.tools select{width:auto;margin:0;padding:4px;font:13px inherit}.work{position:sticky;top:14px}.work-head{padding:20px 22px 12px}.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button{background:transparent;border-color:transparent;font-size:.82rem;padding:5px 8px}.tabs button[aria-pressed=true]{background:#deeee4;color:#104e40}.terminal{margin:4px 14px 0;background:#142c27;color:#d2ebe1;border-radius:9px;overflow:hidden}.bar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#203c35;color:#d0e0d7;font:12px var(--mono)}.dot{width:7px;height:7px;border-radius:50%;background:#99d3af}pre{white-space:pre;overflow:auto;font:12px/1.7 var(--mono);padding:13px 14px;margin:0;max-height:370px;min-height:155px;tab-size:2}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 8px}.result-info{padding:0 20px 16px}.error{color:#9e322c;font-size:14px;margin:8px 0 0}.feedback{color:#11583e;font-size:13px;margin:4px 0}.error:empty,.feedback:empty{display:none}.guide{margin-top:14px;padding:14px 20px}.guide li+li{margin-top:5px}.guide ol{padding-left:1.2em;font-size:14px;color:var(--muted)}.guide code{overflow-wrap:anywhere}
+@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr)}.work{position:static}.wrap{padding:0 18px}.intro{padding-top:22px}}@media(max-width:440px){.part{padding:16px}.grid{gap:9px}.work-head{padding:15px}.actions button{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><span class="hex" aria-hidden="true">S</span>Sota Gateway</div><button class="lang" id="language" type="button" aria-label="English">EN</button></div></header>
+<main class="wrap">
+<div class="intro"><h1 data-en="MikroTik configurator">Конфигуратор MikroTik</h1><p data-en="Prepare RouterOS commands for your Sota subscription. The key stays in this browser.">Подготовьте команды RouterOS для своей подписки Sota. Ключ обрабатывается локально в браузере.</p></div>
+<div class="layout"><form class="panel" id="settings" autocomplete="off" novalidate>
+<section class="part"><h2 data-en="Connection">Подключение</h2>
+<div class="grid"><label class="wide"><span data-en="Subscription key">Ключ подписки</span><input id="key" type="password" spellcheck="false" maxlength="256" autocomplete="off"></label>
+<label><span data-en="Server ID">ID сервера</span><input id="server" inputmode="numeric" placeholder="ID" maxlength="19"></label>
+<label><span data-en="Transport">Транспорт</span><select id="protocol"><option value="auto" data-en="Automatic">Авто</option><option value="vless">VLESS</option><option value="hysteria2">Hysteria2</option></select></label>
+<label class="wide tick"><input id="boot" type="checkbox" checked><span data-en="Start VPN when the router boots">Запускать VPN при загрузке роутера</span></label></div></section>
+<section class="part"><h2 data-en="Routing">Маршрутизация</h2><div class="grid">
+<label class="wide"><span data-en="Client IPv4 address or subnet">IPv4-адрес или подсеть клиентов</span><input id="clients" value="192.168.88.0/24" spellcheck="false"></label>
+<label class="wide"><span data-en="Send through VPN">Через VPN</span><select id="mode"><option value="all" data-en="All Internet IPv4 traffic">Весь IPv4-трафик в интернет</option><option value="list" data-en="Only listed destinations">Только указанные назначения</option></select></label>
+<div class="wide" id="includeBox" hidden><label><span data-en="VPN destinations">Назначения для VPN</span><textarea id="include" rows="3" spellcheck="false" placeholder="1.1.1.1/32&#10;*.example.com"></textarea></label>
+<div class="tools"><select id="preset" aria-label="Service domains"><option value="" data-en="Add service domains…">Добавить домены сервиса…</option><option>YouTube</option><option>Discord</option><option>Instagram</option><option>Meta</option><option>Twitter / X</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="include"></label></div></div>
+<details class="wide"><summary data-en="Direct exceptions">Исключения для прямого доступа</summary><label class="tight"><span data-en="Use WAN for these destinations">Через WAN для этих назначений</span><textarea id="exclude" rows="3" spellcheck="false" placeholder="203.0.113.0/24&#10;example.com"></textarea></label><div class="tools"><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="exclude"></label></div></details></div>
+<p class="hint tight" data-en="One IPv4/CIDR or domain per line. *.example.com matches subdomains. Clients must use the router for DNS-based rules. Local networks use WAN routing; IPv6 keeps its current policy.">По одному IPv4/CIDR или домену на строку. *.example.com охватывает поддомены. Для доменных правил DNS клиентов должен указывать на роутер. Локальные сети и IPv6 сохраняют обычную маршрутизацию.</p></section>
+<details class="part"><summary data-en="Router and image">Роутер и образ</summary><div class="grid tight">
+<label><span data-en="LAN interface">Интерфейс LAN</span><input id="lan" value="bridge"></label>
+<label><span data-en="WAN interface">Интерфейс WAN</span><input id="wan" value="ether1"></label>
+<label><span data-en="Container subnet (/30)">Подсеть контейнера (/30)</span><input id="link" value="172.29.63.0/30"></label>
+<label><span data-en="Container DNS (IPv4)">DNS контейнера (IPv4)</span><input id="dns" value="1.1.1.1"></label>
+<label class="wide"><span data-en="Image source">Источник образа</span><select id="imageSource"><option value="hub">Docker Hub</option><option value="file" data-en="Local .tar in WinBox Files">Локальный .tar в WinBox Files</option></select></label>
+<label class="wide" id="repositoryBox"><span data-en="Docker Hub repository and tag">Репозиторий и тег Docker Hub</span><input id="repository" value="s3xys4s/sotavpn-routeros:latest" maxlength="256" spellcheck="false"></label>
+<label class="wide" id="archiveBox" hidden><span data-en="ARM64 image path in WinBox Files">Путь к образу ARM64 в WinBox → Files</span><input id="image" value="sota-routeros-arm64.tar"></label>
+<label class="wide"><span>HWID</span><input id="hwid" maxlength="64" spellcheck="false"></label></div><p class="hint tight" data-en="A new HWID is generated when opening this page. For an existing subscription device, enter its HWID before generating commands.">При открытии страницы создаётся новый HWID. Для уже привязанного устройства укажите его HWID перед генерацией команд.</p></details>
+<div class="part"><button class="primary" data-en="Generate commands" type="submit">Сгенерировать команды</button><p class="error" id="error" role="alert"></p></div>
+</form>
+<div class="work"><section class="panel" aria-labelledby="outputHeading"><div class="work-head"><h2 id="outputHeading" data-en="RouterOS commands">Команды RouterOS</h2><div class="tabs" aria-label="RouterOS">
+<button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
+<div class="terminal"><div class="bar"><span class="dot"></span><span id="filename"></span></div><pre id="preview" tabindex="0"></pre></div>
+<div class="result-info"><div class="actions"><button id="copy" class="primary" data-en="Copy">Копировать</button><button id="download" data-en="Download .rsc">Скачать .rsc</button></div><p id="instruction" class="hint"></p><p class="feedback" id="feedback" role="status"></p></div></section>
+<details class="panel guide" open><summary data-en="Installing on your router">Как установить на роутер</summary><ol>
+<li data-en="Use ARM64 RouterOS 7.24.x or newer in the 7.x series with the matching Container package. Enable container and scheduler in device-mode.">Нужна RouterOS 7.24.x или новее в ветке 7.x на ARM64 с пакетом Container той же версии. Разрешите container и scheduler в device-mode.</li>
+<li data-en="Choose a Docker Hub image or upload a local ARM64 .tar to WinBox Files. Check your LAN and WAN interface names.">Выберите образ Docker Hub или загрузите локальный .tar для ARM64 в WinBox Files. Сверьте имена интерфейсов LAN и WAN.</li>
+<li data-en="Copy Check into New Terminal, then run Install. For a downloaded script use /import file-name=sota-install.rsc. The install file contains the key; delete it after importing.">Вставьте «Проверку» в New Terminal, затем выполните «Установку». Скачанный скрипт запускается через /import file-name=sota-install.rsc. Файл установки содержит ключ. Удалите его после импорта.</li></ol></details></div></div></main>
+<script id="generator">
+function createCommands(input, lang = "ru", checkOnly = false) {
+  const message = (ru, en) => lang === "ru" ? ru : en;
+  function requireValue(condition, ru, en) {
+    if (!condition) throw Error(message(ru, en));
+  }
+  function quote(value) {
+    return '"' + value.replace(/[\\$"]/g, ch => "\\" + ch) + '"';
+  }
+  function ipv4(value) {
+    const parts = value.split(".");
+    if (parts.length !== 4 || !parts.every(p => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) < 256)) return null;
+    return parts.reduce((n, p) => n * 256 + Number(p), 0);
+  }
+  function address(n) {
+    return [24,16,8,0].map(shift => (n >>> shift) & 255).join(".");
+  }
+  function network(value) {
+    const parts = value.split("/");
+    if (parts.length > 2 || (parts.length === 2 && !/^(0|[1-9]\d?)$/.test(parts[1]))) return null;
+    const ip = ipv4(parts[0]), bits = parts.length === 1 ? 32 : Number(parts[1]);
+    if (ip === null || bits > 32) return null;
+    const size = 2 ** (32 - bits), first = ip - ip % size;
+    return {first, last:first+size-1, bits, text:address(first)+"/"+bits};
+  }
+  function parseRules(raw) {
+    const items = new Set();
+    for (const line of raw.split(/\r?\n/)) {
+      const s = line.trim().toLowerCase();
+      if (!s || s.startsWith("#")) continue;
+      const net = network(s);
+      const host = s.replace(/^\*\./, "");
+      const domain = !/^[\d.]+$/.test(host) && host.length <= 253 && host.includes(".") &&
+        host.split(".").every(label => /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/.test(label));
+      requireValue(net || domain, "Некорректное правило: "+s, "Invalid rule: "+s);
+      items.add(net ? net.text : s);
+    }
+    return [...items];
+  }
+  const {key, server, protocol, hwid, lan, wan, dns, image, mode, boot} = input;
+  const source = network(input.clients), link = network(input.link);
+  requireValue(source && source.bits > 0, "Проверьте IPv4-адрес или подсеть клиентов.", "Check the client IPv4 address or subnet.");
+  requireValue(link && link.bits === 30 && (source.last < link.first || source.first > link.last), "Для контейнера нужна отдельная подсеть /30.", "The container needs a separate /30 subnet.");
+  const nic = value => /^[a-zA-Z0-9_. -]{1,63}$/.test(value) && !["sota-link","sota-veth0"].includes(value);
+  requireValue(nic(lan) && nic(wan) && lan !== wan, "Укажите разные интерфейсы LAN и WAN.", "Enter distinct LAN and WAN interfaces.");
+  requireValue(ipv4(dns) !== null && ipv4(dns) > 0, "Проверьте IPv4 DNS-сервера.", "Check the DNS server IPv4 address.");
+  const fromHub = input.imageSource === "hub";
+  let imageArg;
+  if (fromHub) {
+    const repo = input.repository.replace(/^(?:docker\.io|registry-1\.docker\.io)\//, "");
+    requireValue(repo.length <= 255 && /^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*\/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?::[\w][\w.-]{0,127})?$/.test(repo), "Укажите namespace/образ и при необходимости :тег.", "Enter namespace/image and an optional :tag.");
+    imageArg = "remote-image=" + quote(repo.includes(":") ? repo : repo + ":latest");
+  } else {
+    requireValue(/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.tar$/.test(image), "Укажите путь к .tar в Files роутера.", "Enter the .tar path in the router's Files.");
+    imageArg = "file=" + quote(image);
+  }
+  requireValue(["all","list"].includes(mode), "Проверьте режим маршрутизации.", "Check the routing mode.");
+  const include = mode === "list" ? parseRules(input.include) : [], exclude = parseRules(input.exclude);
+  if (!checkOnly) {
+    requireValue(/^[\x21-\x7e]{1,256}$/.test(key), "Введите ключ подписки Sota.", "Enter the Sota subscription key.");
+    requireValue(/^(0|[1-9]\d{0,18})$/.test(server) && BigInt(server) <= 9223372036854775807n, "Нужен числовой ID сервера Sota.", "Enter a numeric Sota server ID.");
+    requireValue(/^[0-9a-f]{64}$/i.test(hwid), "HWID должен содержать 64 hex-символа.", "HWID must be 64 hexadecimal characters.");
+    requireValue(["auto","vless","hysteria2"].includes(protocol), "Проверьте транспорт.", "Check the transport.");
+    requireValue(mode !== "list" || include.length, "Добавьте хотя бы одно назначение для VPN.", "Add at least one VPN destination.");
+  }
+  const owner = "sota-configurator-v1", tag = "comment="+quote(owner);
+  const owned = "[find where "+tag+"]";
+  const container = '[find where name="sota-vpn" and '+tag+']';
+  const ram = "sota-work", layers = "sota-image-layers", env = "sota-vpn-env", table = "sota-vpn";
+  const b = "sota-direct", a = "sota-include", pause = "sota-paused";
+  const gateway = address(link.first+1), peer = address(link.first+2), sourceIP = source.text;
+  const hasDomain = [...include,...exclude].some(s => !network(s));
+  const block = lines => "{\n"+lines.join("\n")+"\n}\n";
+  const fail = (expr, reason) => `:if (${expr}) do={ :error ${quote(reason)} }`;
+  const found = (path, clause) => `[:len [${path}/find where ${clause}]]`;
+  const scope = `list="${pause}" and dynamic=yes`;
+  const check = [
+    ':local ver [/system/resource/get version]',
+    ':local token [:pick $ver 0 [:find ($ver . " ") " "]]',
+    ':local tail [:pick $token 2 [:len $token]]',
+    ':local minor [:tonum [:pick $tail 0 [:find ($tail . ".") "."]]]',
+    fail('([:pick $ver 0 2] != "7.") || ($minor < 24)', "RouterOS 7.24 or later in the 7.x series required"),
+    fail('[/system/resource/get architecture-name] != "arm64"', "This build requires the ARM64 image"),
+    fail(found("/system/package",'name="container" and disabled=no')+" = 0", "Install and enable the matching Container package"),
+    fail('![/system/device-mode/get container]', "Enable container in device-mode"),
+    fail('![/system/device-mode/get scheduler]', "Enable scheduler in device-mode for env-based boot"),
+    ...[lan,wan].map(name => fail(found("/interface","name="+quote(name))+" = 0","Missing interface: "+name)),
+    ...(fromHub ? [':local reg [/container/config/get registry-url]', fail('($reg != "") && ($reg != "https://registry-1.docker.io") && ($reg != "https://registry-1.docker.io/") && ($reg != "https://docker.io") && ($reg != "https://docker.io/")', "Choose Docker Hub in Container Settings or use a local .tar")] : [fail(found("/file","name="+quote(image))+" = 0","Upload the ARM64 .tar to Files: "+image)]),
+    ...(hasDomain ? [fail('![/ip/dns/get allow-remote-requests]', "Domain rules require the router to serve DNS to LAN clients")] : []),
+    ':put "Router prerequisites OK"'
+  ];
+  const marker = '[find where name="sota-install-owner" and '+tag+']';
+  const ownership = fail('[:len [/system/script/find where name="sota-install-owner" and '+tag+']] != 1', "Sota configurator installation not found");
+  const add = (menu, args) => `${menu}/add ${args} ${tag}`;
+  const preflight = [
+    ...check,
+    ...[["/system/script",'name="sota-install-owner"'],["/system/scheduler",'name="sota-on-boot"'],
+      ["/container",'name="sota-vpn"'],["/interface",'name="sota-link" or name="sota-veth0"'],
+      ["/disk",'slot="'+ram+'"'],["/file",'name="'+ram+'"'],["/routing/table",'name="'+table+'"'],
+      ["/container/envs",'list="'+env+'"'],["/ip/firewall/address-list",`list="${a}" or list="${b}" or list="${pause}"`],
+      ["/ip/firewall/mangle",'chain="sota-policy" or jump-target="sota-policy"'],
+      ["/container",'layer-dir="'+layers+'"']].map(([menu, selector]) => fail(found(menu,selector)+" > 0","Sota name already in use in "+menu+"; check existing installation")),
+    `:foreach id in=[/ip/address/find where disabled=no] do={ :local addr [/ip/address/get $id address]; :if (([:toip [:pick $addr 0 [:find $addr "/"]]] in ${link.text})) do={ :error "Container subnet overlaps a router interface" } }`,
+    `:foreach id in=[/ip/route/find where connect and routing-table="main"] do={ :local net [/ip/route/get $id dst-address]; :if ([:toip "${gateway}"] in $net) do={ :error "Container subnet overlaps a connected route" } }`
+  ];
+  const stopState = `:if ([:len [/ip/firewall/address-list/find where ${scope}]]=0) do={ :local clients [/container/envs/get [find where list="${env}" and key="SOTA_LAN_CIDR"] value]; /ip/firewall/address-list/add list=${pause} address=$clients dynamic=yes }`;
+  const startState = `/ip/firewall/address-list/remove [find where ${scope}]`;
+  const getContainer = `:local c [/container/find where name="sota-vpn" and ${tag}]`;
+  const startProcess = ':if ([/container/get $c stopped]) do={ /container/start $c }';
+  const stopProcess = ':if ([/container/get $c running]) do={ /container/stop $c }';
+  const manual = ':global sotaCfgManual true';
+  const bootScript = [
+    ':global sotaCfgManual', ':if ($sotaCfgManual=true) do={ :return }', getContainer,
+    `:local setting [/container/envs/find where list="${env}" and key="SOTA_AUTOSTART"]`,
+    ':if ([:len $setting]!=1) do={ :return }',
+    `:if ([/container/envs/get $setting value]="0") do={ ${stopState}; :return }`,
+    ':for attempt from=1 to=60 do={ :if ($sotaCfgManual=true) do={ :return }; :if ([/container/get $c running]) do={ :return }; :if ([/container/get $c stopped]) do={ :do { /container/start $c } on-error={} }; :delay 1s }'
+  ].join("; ");
+  const attach = (menu, args, selector) => {
+    const cmd = add(menu,args);
+    return `:local anchors [${menu}/find where ${selector}]; :if ([:len $anchors]>0) do={ ${cmd} place-before=[:pick $anchors 0] } else={ ${cmd} }`;
+  };
+  function destinations(entries, list) {
+    return entries.map(s => {
+      if (network(s)) return add("/ip/firewall/address-list",`list=${list} address=${s}`);
+      const pattern = s.startsWith("*.") ? ".+[.]"+s.slice(2).replaceAll(".","[.]") : s.replaceAll(".","[.]");
+      const selector = "regexp="+quote("^"+pattern+"$");
+      // Use RouterOS's current forwarder, including its DoH configuration.
+      return add("/ip/dns/static",`${selector} type=FWD disabled=no address-list=${list}`);
+    });
+  }
+  const vars = {SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,SOTA_HWID:hwid,SOTA_PROTOCOL:protocol,SOTA_LAN_CIDR:sourceIP,SOTA_AUTOSTART:boot?"1":"0"};
+  const privateNets = ["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","224.0.0.0/4","240.0.0.0/4",sourceIP,link.text];
+  const install = [
+    ...preflight, add("/system/script",'name=sota-install-owner source=":return" policy=read'),
+    add("/disk",`type=tmpfs slot=${ram} tmpfs-max-size=32M`),
+    `:for n from=1 to=30 do={ :if ([:len [/file/find where name="${ram}" and type="disk"]]>0) do={ :break }; :delay 1s }`,
+    fail(found("/file",`name="${ram}" and type="disk"`)+" = 0","RAM disk did not mount"),
+    add("/interface/bridge","name=sota-link"),add("/interface/veth",`name=sota-veth0 address=${peer}/30 gateway=${gateway}`),
+    add("/interface/bridge/port","bridge=sota-link interface=sota-veth0"),add("/ip/address",`address=${gateway}/30 interface=sota-link`),
+    add("/ip/firewall/nat",`chain=srcnat src-address=${peer}/32 out-interface=${quote(wan)} action=masquerade`),
+    add("/routing/table",`fib name=${table}`),
+    add("/ip/route",`dst-address=0.0.0.0/0 gateway=${peer}@main routing-table=${table}`),
+    add("/ip/route",`blackhole dst-address=0.0.0.0/0 routing-table=${table} distance=254`),
+    ...destinations([...new Set([...privateNets,...exclude])],b),
+    ...destinations(include.filter(s=>!exclude.includes(s)),a),
+    add("/ip/firewall/mangle",`chain=sota-policy dst-address-list=${b} action=return`),
+    add("/ip/firewall/mangle",`chain=sota-policy ${mode==="list"?"dst-address-list="+a+" ":""}action=mark-routing new-routing-mark=${table} passthrough=no`),
+    attach("/ip/firewall/filter",`chain=forward in-interface=sota-link src-address=${sourceIP} action=drop`,'chain="forward" and dynamic=no'),
+    ...["in-interface","out-interface"].map(dir=>attach("/ip/firewall/filter",`chain=forward ${dir}=sota-link connection-state=established,related action=accept`,'chain="forward" and action=fasttrack-connection')),
+    ...Object.entries(vars).map(([k,v])=>`/container/envs/add list=${env} key=${k} value=${quote(v)}`),
+    add("/container",`${imageArg} name=sota-vpn envlist=${env} interface=sota-veth0 root-dir=${ram}/root layer-dir=${layers} dns=${dns} shm-size=16M tmpfs=/run/sota-core:256M:0700 logging=no start-on-boot=no`),
+    getContainer,
+    ':for n from=1 to=180 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }',
+    fail('![/container/get $c stopped]',"Container import failed; inspect the image and remove the partial installation"),
+    ...(boot ? [startProcess] : [stopState]),
+    // Cached answers from before the FWD rules were installed do not populate
+    // their address lists on RouterOS 7.24.6. Clear them before enabling policy.
+    ...(hasDomain ? ["/ip/dns/cache/flush"] : []),
+    attach("/ip/firewall/mangle",`chain=prerouting in-interface=${quote(lan)} src-address=${sourceIP} src-address-list=!${pause} dst-address-type=!local connection-nat-state=!dstnat action=jump jump-target=sota-policy`, 'chain="prerouting" and dynamic=no'),
+    add("/system/scheduler",`name=sota-on-boot start-time=startup interval=0 policy=read,write,test on-event=${quote(bootScript)}`),
+    ':put "Sota installed"'
+  ];
+  const remove = [ownership,`/system/scheduler/remove ${owned}`,
+    `/ip/firewall/mangle/remove ${owned}`, startState,
+    getContainer,
+    `:if ([:len $c]>0) do={ ${stopProcess}; :for n from=1 to=60 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }; /container/remove $c }`,
+    ...["/ip/dns/static","/ip/firewall/address-list","/ip/route","/routing/table","/ip/firewall/filter","/ip/firewall/nat","/ip/address","/interface/bridge/port","/interface/veth","/interface/bridge"].map(menu=>`${menu}/remove ${owned}`),
+    ...([a,b].map(list=>`/ip/firewall/address-list/remove [find where list="${list}" and dynamic=yes]`)),
+    `/container/envs/remove [find where list="${env}"]`,
+    `/disk/remove [find where slot="${ram}" and ${tag}]`, `/system/script/remove ${marker}`, ':put "Sota removed"'];
+  return {check:block(preflight), ...(checkOnly ? {} : {install:block(install)}),
+    start:block([ownership,manual,getContainer,startState,startProcess]),
+    stop:block([ownership,manual,getContainer,stopState,stopProcess]),
+    status:block([ownership,getContainer,':put ("Container running: " . [/container/get $c running])',
+      `:put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0))`,
+      ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota status" no-sh; /container/shell $c cmd="/sota core-status" no-sh }']),
+    remove:block(remove)};
+}
+</script>
+<script>
+function initConfigurator() {
+  const $ = id => document.getElementById(id);
+  const fields = ["key","server","protocol","hwid","clients","lan","wan","link","dns","imageSource","repository","image","mode","include","exclude"];
+  const buttons = [...document.querySelectorAll("[data-tab]")];
+  const labels = [...document.querySelectorAll("[data-en]")].map(el => [el,el.textContent]);
+  const hints = {
+    check:["Вставьте в New Terminal перед установкой. Проверка только читает настройки.","Paste into New Terminal before installing. This check only reads settings."],
+    install:["В предпросмотре ключ скрыт. Копия и файл содержат настоящий ключ.","The preview masks the key. The clipboard and download contain the actual key."],
+    start:["Новые соединения выбранных клиентов пойдут по правилам VPN.","New connections from the selected clients follow the VPN rules."],
+    stop:["Возвращает клиентам обычный WAN до следующей загрузки.","Restores ordinary WAN for these clients until the next boot."],
+    status:["Показывает состояние туннеля, загрузку и версию ядра. Для проверки выхода откройте сервис проверки IP на выбранном клиенте.","Shows tunnel state, engine download status and version. Check the exit IP from a selected LAN client."],
+    remove:["Удаляет контейнер, его env и сетевые правила установки. Загруженный архив и слои образа остаются на роутере.","Removes the container, its env and generated network rules. The uploaded archive and image layers stay on the router."]
+  };
+  const services = {YouTube:["youtube.com","youtu.be","googlevideo.com","ytimg.com","youtube-nocookie.com"],Discord:["discord.com","discord.gg","discordapp.com","discordapp.net","discord.media"],Instagram:["instagram.com","cdninstagram.com"],Meta:["facebook.com","fbcdn.net","whatsapp.com","whatsapp.net"],"Twitter / X":["x.com","twitter.com","twimg.com","t.co"]};
+  let lang="ru", active="check", outputs={}, generated=false;
+  const phrase = (ru,en) => lang==="ru" ? ru : en;
+  const values = () => Object.assign(Object.fromEntries(fields.map(id=>[id,$(id).value.trim()])),{boot:$("boot").checked});
+  function preview() {
+    for (const btn of buttons) {
+      btn.disabled=!outputs[btn.dataset.tab];
+      btn.setAttribute("aria-pressed",String(active===btn.dataset.tab));
+    }
+    const script=outputs[active]||"";
+    $("filename").textContent="sota-"+active+".rsc";
+    $("preview").textContent=script.replace(/( key=SOTA_ACCESS_KEY value=).*$/m,'$1"••••••••"');
+    $("copy").disabled=$("download").disabled=!script;
+    $("instruction").textContent=hints[active][lang==="ru"?0:1];
+    $("feedback").textContent="";
+  }
+  function update(full=false, selectTab=true) {
+    $("repositoryBox").hidden=$("imageSource").value!=="hub";
+    $("archiveBox").hidden=$("imageSource").value!=="file";
+    $("includeBox").hidden=$("mode").value!=="list";
+    $("error").textContent="";
+    try {
+      outputs=createCommands(values(),lang,!full);
+      generated=full;
+      if (selectTab || !outputs[active]) active=full?"install":"check";
+    } catch(err) {
+      generated=false; active="check";
+      try { outputs=createCommands(values(),lang,true); } catch { outputs={}; }
+      $("error").textContent=err.message;
+    }
+    preview();
+  }
+  function append(id, content) {
+    const rows = [...new Set(($(id).value+"\n"+content).split(/\r?\n/).map(s=>s.trim()).filter(Boolean))];
+    $(id).value=rows.join("\n");
+    update();
+  }
+  $("hwid").value=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");
+  $("settings").addEventListener("input", event=>{ if (fields.includes(event.target.id)||event.target.id==="boot") update(); });
+  $("settings").addEventListener("submit", event=>{
+    event.preventDefault();
+    update(true);
+    if (generated && matchMedia("(max-width:850px)").matches) $("outputHeading").scrollIntoView({block:"start"});
+  });
+  for(const btn of buttons) btn.onclick=()=>{active=btn.dataset.tab;preview();};
+  $("language").onclick=()=>{
+    lang=lang==="ru"?"en":"ru";
+    document.documentElement.lang=lang;
+    $("language").textContent=phrase("EN","RU");
+    $("language").setAttribute("aria-label",phrase("English","Русский"));
+    for(const [el,ru] of labels) el.textContent=phrase(ru,el.dataset.en);
+    update(generated,false);
+  };
+  $("preset").onchange=event=>{
+    const domains=services[event.target.value];
+    if(domains) append("include",domains.flatMap(s=>[s,"*."+s]).join("\n"));
+    event.target.value="";
+  };
+  for(const picker of document.querySelectorAll("input[type=file]")) picker.onchange=async()=>{
+    const file=picker.files[0];
+    if (!file) return;
+    try {append(picker.dataset.target,await file.text());}
+    catch { $("error").textContent=phrase("Не удалось прочитать файл.","Could not read the file."); }
+    picker.value="";
+  };
+  $("copy").onclick=async()=>{
+    const text=outputs[active];
+    if (!text) return;
+    try {
+      try { await navigator.clipboard.writeText(text); }
+      catch {
+        const area=document.createElement("textarea");area.value=text;area.style.position="fixed";area.style.top="-200vh";
+        document.body.append(area);area.select();
+        let ok;try {ok=document.execCommand("copy");} finally {area.remove();}
+        if (!ok) throw Error();
+      }
+      $("feedback").textContent=phrase("Скопировано.","Copied.");
+    } catch { $("feedback").textContent=phrase("Буфер обмена недоступен. Скачайте .rsc.","Clipboard unavailable. Download the .rsc file."); }
+  };
+  $("download").onclick=()=>{
+    if (!outputs[active]) return;
+    const url=URL.createObjectURL(new Blob([outputs[active]],{type:"text/plain;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download=$("filename").textContent;link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+  };
+  update();
+}
+initConfigurator();
+</script>
+</body>
+</html>

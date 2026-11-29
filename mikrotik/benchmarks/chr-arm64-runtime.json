@@ -1,0 +1,74 @@
+{
+  "routeros": "7.24.6",
+  "arch": "arm64",
+  "vcpus": 1,
+  "ram_mib": 768,
+  "archive_sha256": "c66b1d42304d666f510a5ba2d4112c1eb62ddd7c33b432f5b78bbc65111b0784",
+  "storage": {
+    "image_layers": "sota-sdk-layers",
+    "writable_layer_disk": "sota-sdk-ram",
+    "writable_layer_disk_type": "tmpfs",
+    "core_runtime_dir": "/dev/shm/sota",
+    "container_logging": false,
+    "additional_mounts": [],
+    "router_disk_swap_enabled": false
+  },
+  "final": {
+    "three_redundant_starts": {
+      "seconds": 46.15,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "vpn_12_MiB": {
+      "seconds": 184.58,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "runtime_stop": {
+      "seconds": 48.15,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "three_redundant_stops": {
+      "seconds": 46.14,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "three_starts_two_stops": {
+      "seconds": 78.26,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "unchanged_deploy": {
+      "seconds": 46.11,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    },
+    "vpn_idle": {
+      "seconds": 300.86,
+      "sectors": 0,
+      "bytes": 0,
+      "requests": 0
+    }
+  },
+  "independent_three_stops_three_starts": {
+    "sectors": 0,
+    "bytes": 0,
+    "requests": 0
+  },
+  "boot_tested": [
+    "start then reboot, SOTA_AUTOSTART=0",
+    "stop then reboot, SOTA_AUTOSTART=0",
+    "start then reboot, SOTA_AUTOSTART=1",
+    "stop then reboot, SOTA_AUTOSTART=1",
+    "native fallback, SOTA_AUTOSTART=0",
+    "native fallback, SOTA_AUTOSTART=1"
+  ],
+  "final_vpn_running": true
+}
