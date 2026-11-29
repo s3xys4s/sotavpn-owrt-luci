@@ -20,11 +20,13 @@ ROUTER = "192.0.2.1"
 OWNER = 'comment="sota-configurator-v1"'
 BOX = '[/container/find where name="sota-vpn" and ' + OWNER + ']'
 HOSTS = {
-    "YouTube": ["www.youtube.com", "i.ytimg.com"],
-    "Discord": ["discord.com", "cdn.discordapp.com"],
-    "Instagram": ["www.instagram.com", "static.cdninstagram.com"],
-    "Meta": ["www.facebook.com", "www.whatsapp.com"],
-    "Twitter / X": ["x.com", "abs.twimg.com"],
+    "youtube": ["www.youtube.com", "i.ytimg.com"],
+    "discord": ["discord.com", "cdn.discordapp.com"],
+    "instagram": ["www.instagram.com", "instagram.com"],
+    "meta": ["www.facebook.com", "www.whatsapp.com"],
+    "twitter": ["x.com", "abs.twimg.com"],
+    "chatgpt": ["chatgpt.com", "auth.openai.com"],
+    "telegram": [],
 }
 CASES = Path("/run") / (LAB.name + "-cases")
 PROBE = Path(os.environ.get("SOTA_EGRESS_PROBE", "/var/lib/sota-chr-sdk/src/tools/egress_probe.py"))
@@ -86,7 +88,7 @@ def run_download(case, action, success=True):
     dst="check-sota-"+action+".rsc"
     upload(src,dst)
     try:
-        out=call("/import file-name="+dst,timeout=240)
+        out=call("/import file-name="+dst,timeout=1800)
         ok="Script file loaded and executed successfully" in out or (action=="status" and "connected" in out)
         if success != ok:
             raise RuntimeError("unexpected import result for "+action)
@@ -176,6 +178,7 @@ def empty():
                         ("/ip/firewall/mangle",OWNER),("/ip/firewall/filter",OWNER),("/ip/firewall/nat",OWNER),
                         ("/routing/table",'name="sota-vpn"'),("/system/scheduler",OWNER),
                         ("/interface",'name="sota-link" or name="sota-veth0"'),("/disk",'slot="sota-work"'),
+                        ("/file",'name="sota-vpn-layers" or name="sota-work"'),
                         ("/system/script",OWNER),("/ip/firewall/address-list",'list="sota-paused" or list="sota-direct" or list="sota-include"')]:
         if call(f":put [:len [{menu}/find"+(" where "+where if where else "")+"]]")!="0":
             raise RuntimeError("residual installation in "+menu)
@@ -231,7 +234,7 @@ def execute(case, baseline):
     if meta["services"]:
         # Reproduce clients resolving service names before enabling the VPN.
         for service in meta["services"]:
-            ns(sys.executable,__file__,"dns",HOSTS[service][0])
+            if HOSTS[service]: ns(sys.executable,__file__,"dns",HOSTS[service][0])
     run_download(case,"check")
     try:
         run_download(case,"install")
@@ -242,15 +245,19 @@ def execute(case, baseline):
         assert "connected" in run_download(case,"status")
         if case.startswith("service-"):
             service,=meta["services"]
-            rule_count=sum(bool(s.strip()) for s in meta["rules"].splitlines())
-            assert int(call(':put [:len [/ip/dns/static/find where address-list="sota-include"]]'))==rule_count
+            rule_count=int(call(':put [:len [/ip/dns/static/find where address-list="sota-include"]]'))
+            assert bool(rule_count)==bool(HOSTS[service])
+            assert int(call(':put [:len [/ip/firewall/address-list/find where list="sota-include" and dynamic=no]]'))>0
             for host in HOSTS[service]:
                 record("service",service=service,**check_host(host,"vpn","sota-include"))
             control=counted_request("one.one.one.one","1.0.0.1","wan")
             record("single preset",service=service,domain_rules=rule_count,control=control)
         elif case=="combined":
             for service in meta["services"]:
-                record("combined service",service=service,**check_host(HOSTS[service][0],"vpn","sota-include"))
+                if HOSTS[service]:
+                    record("combined service",service=service,**check_host(HOSTS[service][0],"vpn","sota-include"))
+            assert call(':put [:len [/ip/firewall/address-list/find where list="sota-include" and address="149.154.160.0/20"]]')=="1"
+            record("Telegram CIDR installed")
             record("CIDR",**counted_request("one.one.one.one","1.1.1.1","vpn"))
             record("unlisted",**counted_request("one.one.one.one","1.0.0.1","wan"))
             record("exception",**check_host("www.example.com","wan","sota-direct"))
@@ -260,7 +267,7 @@ def execute(case, baseline):
         else:
             wait(lambda:full_probe()!=baseline, 900)
             record("transport",case=case,https_udp_dns=True)
-            if case=="full":
+            if case=="full" and os.environ.get("SOTA_EXTENDED_CHR", "1")=="1":
                 run_download(case,"stop");wait(lambda:full_probe()==baseline,90)
                 run_download(case,"start");wait(lambda:ready() and full_probe()!=baseline, 900)
                 stun_ip=ns(sys.executable,"-c","import sys;sys.path.insert(0,sys.argv[1]);from egress_probe import stun_address;print(stun_address())",str(PROBE.parent))
@@ -304,11 +311,13 @@ def main(cases):
     if errors: raise SystemExit("Failed cases: "+", ".join(errors))
 
 
-def receive_cases():
+def receive_cases(requested):
     from tempfile import TemporaryDirectory
     if CASES.exists():
         raise SystemExit("Choose a fresh lab directory for the browser cases")
-    expected={"full","combined","vless","hysteria2",*["service-"+str(i) for i in range(len(HOSTS))]}
+    available={"full","combined","vless","hysteria2",*["service-"+service for service in HOSTS]}
+    expected=set(requested) if requested else available.copy()
+    if not expected <= available: raise ValueError("unknown CHR case")
     with TemporaryDirectory(dir="/run") as staging:
         root=Path(staging)/"cases"
         root.mkdir(mode=0o700)
@@ -331,6 +340,6 @@ def receive_cases():
 
 if __name__=="__main__":
     os.umask(0o077)
-    if sys.argv[1:]==["receive"]: receive_cases()
+    if sys.argv[1:2]==["receive"]: receive_cases(sys.argv[2:])
     elif sys.argv[1:2]==["dns"]: print(json.dumps(dns_addresses(sys.argv[2])))
-    else: main(sys.argv[1:] or ["full",*[f"service-{i}" for i in range(5)],"combined","vless","hysteria2"])
+    else: main(sys.argv[1:] or ["full",*["service-"+service for service in HOSTS],"combined","vless","hysteria2"])

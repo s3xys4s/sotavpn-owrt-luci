@@ -94,7 +94,11 @@ ip -n "$ns" route replace default via 192.0.2.1 dev lan0
 if [ "$arch" = arm64 ]; then
     firmware=${CHR_EFI:-/usr/share/qemu-efi-aarch64/QEMU_EFI.fd}
     [ -r "$firmware" ] || { echo 'Install qemu-efi-aarch64 or set CHR_EFI' >&2; exit 1; }
-    set -- -machine virt,accel=kvm,gic-version=host -cpu host -bios "$firmware"
+    if [ "${CHR_ACCEL:-kvm}" = tcg ]; then
+        set -- -machine virt,accel=tcg,gic-version=3 -cpu max -bios "$firmware"
+    else
+        set -- -machine virt,accel=kvm,gic-version=host -cpu host -bios "$firmware"
+    fi
 else
     set -- -machine q35,accel=kvm -cpu host
 fi

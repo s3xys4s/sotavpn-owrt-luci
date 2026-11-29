@@ -46,7 +46,9 @@ jobs:
           node tools/ci/test-panel-ui.mjs http://127.0.0.1:18080/
 
       - name: Test the offline MikroTik configurator
-        run: CHROME=$(command -v google-chrome) node tools/mikrotik_configurator_test.mjs
+        run: |
+          node tools/sync-mikrotik-presets.mjs --check
+          CHROME=$(command -v google-chrome) node tools/mikrotik_configurator_test.mjs
 
       - name: Install SDK host tools
         run: |
@@ -135,9 +137,46 @@ jobs:
           path: build/mikrotik/
           if-no-files-found: error
 
+  chr:
+    name: Regression / factory MikroTik CHR ARM64
+    needs: mikrotik
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      LAB_DIR: /var/lib/sota-ci-clean-chr
+      SOTA_TEST_CLIENT_NS: sota-chr-client
+      ARCH: arm64
+      CHR_ACCEL: tcg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: mikrotik-arm64
+          path: dist
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 python3-pexpect iproute2 iputils-ping unzip
+          npm ci --prefix tools/ci --ignore-scripts --no-audit --no-fund
+      - name: Test the browser downloads with and without routing lists
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          guest=(sudo env LAB_DIR="$LAB_DIR" SOTA_TEST_CLIENT_NS="$SOTA_TEST_CLIENT_NS" ARCH="$ARCH" CHR_ACCEL="$CHR_ACCEL")
+          trap '"${guest[@]}" sh mikrotik/lab-vm.sh down' EXIT
+          "${guest[@]}" sh mikrotik/lab-vm.sh up
+          "${guest[@]}" /usr/bin/python3 mikrotik/router.py prepare
+          echo '{"key":"ci-fixture","server":"","hwid":""}' |
+            SOTA_CHR_FIXTURE=1 node tools/ci/mikrotik-chr-cases.mjs full combined |
+            "${guest[@]}" /usr/bin/python3 mikrotik/test_clean_install.py receive full combined
+          "${guest[@]}" /usr/bin/python3 mikrotik/test_chr_fixture.py dist/sota-routeros-arm64.tar
+
   dockerhub:
     name: Publish MikroTik image to Docker Hub
-    needs: mikrotik
+    needs: [mikrotik, chr]
     if: >-
       github.repository == 's3xys4s/sotavpn-router' &&
       github.event_name != 'pull_request' &&
@@ -206,7 +245,7 @@ jobs:
         run: sudo bash tools/ci/test-openwrt-packages.sh "$OPENWRT" dist
 
   publish:
-    needs: [build, regression, mikrotik]
+    needs: [build, regression, mikrotik, chr]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

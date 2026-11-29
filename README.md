@@ -12,7 +12,7 @@ Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota 
 
 ## Install on MikroTik
 
-Download the [configurator](https://github.com/s3xys4s/sotavpn-router/raw/refs/heads/master/docs/mikrotik-configurator.html) and open it in a browser. Under **Router and image**, the default image is `s3xys4s/sotavpn-routeros:latest`. You can edit the Docker Hub repository and tag, or select a local ARM64 archive. Enter the Sota subscription and network settings, then run **Check** and **Install** in WinBox. Starting a configured VPN downloads the official engine into RAM. [Docker Hub](https://hub.docker.com/r/s3xys4s/sotavpn-routeros) · [MikroTik installation and SDK](mikrotik/README.en.md)
+Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or download the [offline HTML](https://github.com/s3xys4s/sotavpn-router/raw/refs/heads/master/docs/mikrotik-configurator.html) to use locally. Under **Router and image**, the default image is `s3xys4s/sotavpn-routeros:latest`. You can edit the Docker Hub repository and tag, or select a local ARM64 archive. Enter the Sota subscription and network settings, then run **Check** and **Install** in WinBox. Starting a configured VPN downloads the official engine into RAM. [Docker Hub](https://hub.docker.com/r/s3xys4s/sotavpn-routeros) · [MikroTik installation and SDK](mikrotik/README.en.md)
 
 The **Server IDs** script reads the live subscription catalog. You can install with an empty server ID and keep clients on WAN while you choose. **Settings** prompts for the ID, protocol and startup mode. Enter keeps the displayed value. Connection changes take effect on the next container start.
 
@@ -130,8 +130,8 @@ For an already prepared AArch64 SDK, pass its absolute path to `tools/build_open
 Push a Git tag on the commit you want to release, from any branch. The example below tags the current commit.
 
 ```sh
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 GitHub Actions runs the Go tests, builds both OpenWrt targets and publishes the IPKs, signed APKs, public key, two Routerich install ZIPs and `SHA256SUMS` on the tag's GitHub Release. Package versions come from the two OpenWrt Makefiles. Bump the relevant `PKG_RELEASE` when shipping changed package contents so the router can recognize an upgrade.

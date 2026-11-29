@@ -83,10 +83,16 @@ try {
         assert.ok(text.includes(output) && script.includes(output));
     }
   }
+  assert.equal(await run("document.querySelectorAll('#preset option').length"),14);
+  assert.equal(await run("document.querySelectorAll('#bypassPreset option').length"),2);
+  await send("Emulation.setEmulatedMedia",{features:[{name:"prefers-color-scheme",value:"dark"}]});
+  await until(()=>run("document.documentElement.dataset.theme==='dark'"));
+  await click("#theme");
+  assert.equal(await run("document.documentElement.dataset.theme"),"light");
   const key='qa-"$\\-fixture';
   await set("key",key); await set("server","42"); await set("mode","list");
-  await run("document.getElementById('preset').value='YouTube';document.getElementById('preset').dispatchEvent(new Event('change'))");
-  assert.ok(await run(byId("include")+".value.includes('*.googlevideo.com')"));
+  await run("document.getElementById('preset').value='telegram';document.getElementById('preset').dispatchEvent(new Event('change'))");
+  assert.ok(await run(byId("includeChosen")+".textContent.includes('Telegram')"));
   await run("(()=>{const dt=new DataTransfer();dt.items.add(new File(['198.51.100.9/24\\n*.example.org'],'dest.txt'));const el=document.querySelector('[data-target=include]');el.files=dt.files;el.dispatchEvent(new Event('change'));})()");
   await until(()=>run(byId("include")+".value.includes('*.example.org')"));
   await set("exclude","api.example.org");
@@ -100,7 +106,7 @@ try {
   await click("#copy");
   await until(()=>run("typeof window.copiedScript==='string'"));
   assert.equal(await run("window.copiedScript"),rsc);
-  assert.ok(rsc.includes("address=198.51.100.0/24"));
+  assert.ok(rsc.includes("address=198.51.100.0/24") && rsc.includes("address=91.108.56.0/22"));
   assert.ok(rsc.indexOf("/ip/dns/cache/flush")>rsc.lastIndexOf("/ip/dns/static/add"));
   assert.ok(rsc.indexOf("/ip/dns/cache/flush")<rsc.indexOf("jump-target=sota-policy",rsc.indexOf("/ip/dns/cache/flush")));
   assert.ok(rsc.indexOf("^api[.]example[.]org")<rsc.indexOf("^.+[.]example[.]org"));

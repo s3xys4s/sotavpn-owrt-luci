@@ -15,14 +15,17 @@ try {
   const page = await ctx.newPage();
   await page.goto(new URL("../../docs/mikrotik-configurator.html", import.meta.url).href);
   const services = await page.locator("#preset option").evaluateAll(nodes => nodes.map(n=>n.value).filter(Boolean));
-  assert.equal(services.length,5);
+  assert.equal(services.length,13);
+  const groups=[...new Set(services.map(id=>id.split("-")[0]))];
   const jobs = [
     {name:"full", mode:"all", boot:true, services:[]},
-    ...services.map((service,i)=>({name:"service-"+i, mode:"list", boot:true, services:[service]})),
+    ...groups.map(service=>({name:"service-"+service, mode:"list", boot:true, services:services.filter(id=>id.split("-")[0]===service)})),
     {name:"combined", mode:"list", boot:false, services},
     ...["vless","hysteria2"].map(protocol=>({name:protocol,mode:"all",boot:true,services:[],protocol}))
   ];
   for (const job of jobs) {
+    if(process.argv.length>2 && !process.argv.slice(2).includes(job.name)) continue;
+    await page.reload();
     process.stderr.write("Exporting " + job.name + "\n");
     const values = {imageSource:"file",key:config.key,server:String(config.server),hwid:config.hwid,clients:"192.0.2.10/32",
       dns:"10.0.2.3",mode:job.mode,protocol:job.protocol||"auto",include:job.name==="combined"?"1.1.1.1/32\n*.example.com":"",
@@ -33,8 +36,14 @@ try {
         element.value=value; element.dispatchEvent(new Event("input",{bubbles:true}));
       }
     },values);
-    await page.locator("#boot").setChecked(job.boot);
-    for(const service of job.services) await page.locator("#preset").selectOption({label:service});
+    const fixture=process.env.SOTA_CHR_FIXTURE==="1";
+    const presets=fixture && job.mode==="list" ? ["chatgpt-domains","telegram"] : job.services;
+    await page.locator("#boot").setChecked(fixture ? false : job.boot);
+    for(const service of presets) await page.locator("#preset").selectOption(service);
+    if(job.name==="combined" && !fixture) {
+      await page.locator("details").filter({has:page.locator("#bypassPreset")}).locator("summary").click();
+      await page.locator("#bypassPreset").selectOption("sota-ru");
+    }
     const rules=await page.locator("#include").inputValue();
     await page.locator("button[type=submit]").click();
     assert.equal(await page.locator("#error").textContent(),"");
@@ -48,6 +57,6 @@ try {
       await delay(250);
     }
     assert.ok(scripts.install.includes("key=SOTA_ACCESS_KEY"));
-    process.stdout.write(JSON.stringify({name:job.name,services:job.services,rules,scripts})+"\n");
+    process.stdout.write(JSON.stringify({name:job.name,services:[...new Set(presets.map(id=>id.split("-")[0]))],rules,scripts})+"\n");
   }
 } finally { await browser.close(); }

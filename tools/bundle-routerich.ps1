@@ -12,7 +12,7 @@ function Get-PackageVersion([string]$name) {
 }
 $gateway=Get-PackageVersion 'sota-gateway'
 $luci=Get-PackageVersion 'luci-app-sota'
-$revision=$gateway.Split('-')[-1]
+$revision=$gateway
 foreach($version in @('24.10.8','25.12.6')){
     $folder=Join-Path $project "build/candidate-filogic-$version"
     $files=[ordered]@{}

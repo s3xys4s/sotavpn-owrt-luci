@@ -70,7 +70,7 @@ def package(arch):
         "internal/profile/*.go", "internal/provider/*.go", "internal/deviceid/*.go", "internal/coreupdate/*.go",
         "internal/coreupdate/*.json", "mikrotik/*.py", "mikrotik/*.sh", "mikrotik/*.md",
         "mikrotik/benchmarks/*.md", "mikrotik/benchmarks/*.json", "docs/mikrotik-configurator.html",
-        "tools/build_oci.py", "tools/egress_probe.py", "tools/mikrotik_configurator_test.mjs",
+        "tools/sync-mikrotik-presets.mjs", "cmd/panel/presets/*.txt", "tools/build_oci.py", "tools/egress_probe.py", "tools/mikrotik_configurator_test.mjs",
         "tools/ci/mikrotik-chr-cases.mjs", "tools/ci/package.json", "tools/ci/package-lock.json",
     )
     with ZipFile(source, "w", ZIP_DEFLATED) as z:
