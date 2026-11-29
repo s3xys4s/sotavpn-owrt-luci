@@ -4,6 +4,7 @@ import io
 import json
 from pathlib import Path
 import platform
+import re
 import sys
 import tarfile
 from zipfile import ZipFile, ZIP_DEFLATED
@@ -44,15 +45,29 @@ def package(arch):
     verify_image(archive)
     html = ROOT / "docs/mikrotik-configurator.html"
     bundle = OUT / ("sota-mikrotik-" + arch + ".zip")
+    scripts = []
     with ZipFile(bundle, "w", ZIP_DEFLATED) as z:
         for path in (html, archive):
             z.write(path, path.name)
-        z.writestr("SHA256SUMS", checksum(html) + checksum(archive))
+        sums = checksum(html) + checksum(archive)
+        page = html.read_text(encoding="utf-8")
+        for name in ("servers", "reconfigure"):
+            match = re.search(r'<script type="text/plain" id="' + name + r'-rsc">(.*?)</script>', page, re.S)
+            if not match:
+                raise ValueError("missing RouterOS script: " + name)
+            data = (match[1].strip() + "\n").encode("utf-8")
+            filename = "sota-" + name + ".rsc"
+            script = OUT / filename
+            script.write_bytes(data)
+            scripts.append(script)
+            z.write(script, filename)
+            sums += checksum(script)
+        z.writestr("SHA256SUMS", sums)
 
     source = OUT / "sota-mikrotik-sdk-src.zip"
     patterns = (
         "go.mod", "Makefile", "cmd/mikrotik/*.go", "internal/core/*.go",
-        "internal/profile/*.go", "internal/provider/*.go", "internal/coreupdate/*.go",
+        "internal/profile/*.go", "internal/provider/*.go", "internal/deviceid/*.go", "internal/coreupdate/*.go",
         "internal/coreupdate/*.json", "mikrotik/*.py", "mikrotik/*.sh", "mikrotik/*.md",
         "mikrotik/benchmarks/*.md", "mikrotik/benchmarks/*.json", "docs/mikrotik-configurator.html",
         "tools/build_oci.py", "tools/egress_probe.py", "tools/mikrotik_configurator_test.mjs",
@@ -63,7 +78,7 @@ def package(arch):
         for pattern in patterns:
             for path in sorted(ROOT.glob(pattern)):
                 z.write(path, path.relative_to(ROOT).as_posix())
-    (OUT / "SHA256SUMS").write_text("".join(checksum(p) for p in (archive, bundle, source)), encoding="ascii")
+    (OUT / "SHA256SUMS").write_text("".join(checksum(p) for p in (archive, bundle, source, *scripts)), encoding="ascii")
 
 
 if __name__ == "__main__":

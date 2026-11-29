@@ -32,6 +32,8 @@ Choose integration tests to match the change. The OpenWrt lab scripts operate on
 
 The offline MikroTik generator lives in `docs/mikrotik-configurator.html`. Keep it usable as a single local HTML file. Run `node tools/mikrotik_configurator_test.mjs` for offline generation, localization and script downloads. Exercise generated RouterOS changes on the dedicated CHR with a separate LAN client.
 
+For MikroTik management, keep the server catalog read-only and preserve the current tunnel while editing envs. Blank answers and cancelled changes must leave all envs intact. Verify these behaviors in an interactive CHR terminal. The installer packages the same two RSC scripts that the HTML configurator displays. Share machine-id normalization and hashing with OpenWrt in `internal/deviceid`. Keep existing explicit HWIDs during upgrades.
+
 ## CI and publishing
 
 The `Router builds` workflow runs OpenWrt and the native ARM64 MikroTik build in parallel. Keep `s3xys4s/sotavpn-routeros:latest` editable in the offline generator and test both registry and file imports. Use `make package` for an engine-free OCI and verify cold starts with `make test-core-boot`. Docker Hub credentials belong only to the publishing job. Set `DOCKERHUB_USERNAME` as a repository variable and `DOCKERHUB_TOKEN` as an encrypted Actions secret. Use the dedicated collaborator identity. Never include registry credentials in the OCI, ZIP or RouterOS scripts.

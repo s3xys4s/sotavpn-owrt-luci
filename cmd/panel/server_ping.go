@@ -74,12 +74,12 @@ func gatewayTargets(servers []location) ([]netip.Addr, map[netip.Addr]bool) {
 		}
 	}
 	for _, s := range servers {
-		if len(s.gateways) > 0 {
-			add(s.gateways[0])
+		if len(s.Gateways) > 0 {
+			add(s.Gateways[0])
 		}
 	}
 	for _, s := range servers {
-		for _, addr := range s.gateways {
+		for _, addr := range s.Gateways {
 			add(addr)
 		}
 	}
@@ -110,7 +110,7 @@ func (p *serverPingCache) snapshot(servers []location, probe func(netip.Addr) *g
 	for _, s := range servers {
 		var best *gatewayPing
 		pending := false
-		for _, addr := range s.gateways {
+		for _, addr := range s.Gateways {
 			if !allowed[addr] {
 				continue
 			}

@@ -26,7 +26,7 @@ func TestLocationPingAddresses(t *testing.T) {
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("locations: %v %v", rows, err)
 	}
-	if got := fmt.Sprint(rows[0].gateways); got != "[192.0.2.4 192.0.2.5]" || len(rows[1].gateways) != 0 {
+	if got := fmt.Sprint(rows[0].Gateways); got != "[192.0.2.4 192.0.2.5]" || len(rows[1].Gateways) != 0 {
 		t.Fatalf("addresses: %s", got)
 	}
 	b, err := json.Marshal(rows)
@@ -37,7 +37,7 @@ func TestLocationPingAddresses(t *testing.T) {
 
 func TestServerPingResultsAndCache(t *testing.T) {
 	a, b, c := netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("192.0.2.2"), netip.MustParseAddr("192.0.2.3")
-	servers := []location{{ID: 1, gateways: []netip.Addr{a, b}}, {ID: 2, gateways: []netip.Addr{b}}, {ID: 3}, {ID: 4, gateways: []netip.Addr{c}}}
+	servers := []location{{ID: 1, Gateways: []netip.Addr{a, b}}, {ID: 2, Gateways: []netip.Addr{b}}, {ID: 3}, {ID: 4, Gateways: []netip.Addr{c}}}
 	var cache serverPingCache
 	var calls atomic.Int32
 	release := make(chan struct{})

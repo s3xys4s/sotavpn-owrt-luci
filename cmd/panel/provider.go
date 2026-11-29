@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,14 +15,8 @@ import (
 
 const providerOrigin = provider.Origin
 
-var carrierNAT = netip.MustParsePrefix("100.64.0.0/10")
+type location = provider.Location
 
-type location struct {
-	gateways []netip.Addr
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Country  string `json:"shortname"`
-}
 type settings struct {
 	Key             string `json:"key,omitempty"`
 	Device          string `json:"device"`
@@ -125,37 +118,7 @@ func (a *app) provider(ctx context.Context, path, key string) (json.RawMessage, 
 	return a.client(key).Request(ctx, path)
 }
 func (a *app) locations(ctx context.Context, key string) ([]location, error) {
-	b, e := a.provider(ctx, "/connection/list", key)
-	if e != nil {
-		return nil, e
-	}
-	var rows []struct {
-		location
-		Gateways []struct {
-			Address string `json:"address"`
-		} `json:"gateways"`
-	}
-	if json.Unmarshal(b, &rows) != nil || len(rows) == 0 {
-		return nil, errors.New("Sota вернула неизвестный формат списка серверов")
-	}
-	seen := map[int64]bool{}
-	list := make([]location, 0, len(rows))
-	for _, row := range rows {
-		v := row.location
-		for _, g := range row.Gateways {
-			addr, err := netip.ParseAddr(g.Address)
-			addr = addr.Unmap()
-			if err == nil && addr.Zone() == "" && addr.IsGlobalUnicast() && !addr.IsPrivate() && !carrierNAT.Contains(addr) {
-				v.gateways = append(v.gateways, addr)
-			}
-		}
-		if v.ID < 0 || v.Name == "" || seen[v.ID] {
-			return nil, errors.New("Некорректный список серверов")
-		}
-		seen[v.ID] = true
-		list = append(list, v)
-	}
-	return list, nil
+	return a.client(key).Locations(ctx)
 }
 func tunnelProfile(b json.RawMessage, mode string) (json.RawMessage, error) {
 	return provider.TunnelProfile(b, mode)

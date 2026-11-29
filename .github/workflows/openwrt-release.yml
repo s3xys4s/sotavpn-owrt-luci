@@ -225,7 +225,7 @@ jobs:
       - name: Collect MikroTik release assets
         run: |
           (cd mikrotik-dist && sha256sum -c SHA256SUMS)
-          cp mikrotik-dist/*.zip mikrotik-dist/*.tar dist/
+          cp mikrotik-dist/*.zip mikrotik-dist/*.tar mikrotik-dist/*.rsc dist/
           cat mikrotik-dist/SHA256SUMS >> dist/SHA256SUMS
 
       - name: Publish verified packages for this tag
