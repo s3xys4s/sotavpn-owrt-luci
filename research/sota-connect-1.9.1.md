@@ -1,6 +1,6 @@
 # Sota Connect 1.9.1+2205 on ARM64
 
-The Linux download served on 29 November 2026 contained Debian version `1.9.1+2205` for `arm64`. The latest public GitHub tag checked at the same time was `v1.8.11`. Package builds keep the reproducible GitHub asset as their base. The optional router update uses the website package. [Official Linux instructions](https://sotavpn.com/en/instructions/linux) · [Public releases](https://github.com/sotavpn/sotavpn-app/releases) · [Reviewed SHA-256 digests](../cmd/panel/core-release.json)
+The Linux download served on 29 November 2026 contained Debian version `1.9.1+2205` for `arm64`. The latest public GitHub tag checked at the same time was `v1.8.11`. Package builds keep the reproducible GitHub asset as their base. The optional router update uses the website package. [Official Linux instructions](https://sotavpn.com/en/instructions/linux) · [Public releases](https://github.com/sotavpn/sotavpn-app/releases) · [Reviewed SHA-256 digests](../internal/coreupdate/core-release.json)
 
 ## Provider API
 

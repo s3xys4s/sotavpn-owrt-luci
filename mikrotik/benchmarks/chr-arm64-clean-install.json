@@ -1,0 +1,401 @@
+{
+  "date": "2026-11-23",
+  "platform": "MikroTik CHR 7.24.6 ARM64",
+  "vcpu": 1,
+  "ram_mib": 768,
+  "fasttrack": true,
+  "ip_version": 4,
+  "system_source_zip_sha256": "eeec0ee0105c7f295046b584464663707008bf19b3293b9a56be2d502665bae4",
+  "image_tar_sha256": "c66b1d42304d666f510a5ba2d4112c1eb62ddd7c33b432f5b78bbc65111b0784",
+  "configurator_html_sha256": "41a3ca28350b7cac0e84d7c1e188b5c6d4e79dc9a12a1007d75aed32d766f8b0",
+  "factory_baseline": {
+    "containers": 0,
+    "container_env": 0,
+    "image_store_present": false,
+    "sdk_routing_rules": 0
+  },
+  "browser_download_cases": 9,
+  "events": [
+    {
+      "event": "begin",
+      "case": "service-0"
+    },
+    {
+      "event": "service",
+      "service": "YouTube",
+      "host": "www.youtube.com",
+      "address": "142.251.152.4",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 9
+    },
+    {
+      "event": "service",
+      "service": "YouTube",
+      "host": "i.ytimg.com",
+      "address": "192.178.40.6",
+      "http": 404,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 54
+    },
+    {
+      "event": "single preset",
+      "service": "YouTube",
+      "domain_rules": 10,
+      "control": {
+        "host": "one.one.one.one",
+        "address": "1.0.0.1",
+        "http": 200,
+        "route": "wan",
+        "lan_syn": 1,
+        "wan_syn": 1,
+        "veth_tx_packets": 2
+      }
+    },
+    {
+      "event": "uninstall",
+      "case": "service-0",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "service-1"
+    },
+    {
+      "event": "service",
+      "service": "Discord",
+      "host": "discord.com",
+      "address": "162.159.128.233",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 35
+    },
+    {
+      "event": "service",
+      "service": "Discord",
+      "host": "cdn.discordapp.com",
+      "address": "162.159.130.233",
+      "http": 403,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 30
+    },
+    {
+      "event": "single preset",
+      "service": "Discord",
+      "domain_rules": 10,
+      "control": {
+        "host": "one.one.one.one",
+        "address": "1.0.0.1",
+        "http": 200,
+        "route": "wan",
+        "lan_syn": 1,
+        "wan_syn": 1,
+        "veth_tx_packets": 0
+      }
+    },
+    {
+      "event": "uninstall",
+      "case": "service-1",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "service-2"
+    },
+    {
+      "event": "service",
+      "service": "Instagram",
+      "host": "www.instagram.com",
+      "address": "57.144.222.34",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 39
+    },
+    {
+      "event": "service",
+      "service": "Instagram",
+      "host": "static.cdninstagram.com",
+      "address": "57.144.222.192",
+      "http": 404,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 38
+    },
+    {
+      "event": "single preset",
+      "service": "Instagram",
+      "domain_rules": 4,
+      "control": {
+        "host": "one.one.one.one",
+        "address": "1.0.0.1",
+        "http": 200,
+        "route": "wan",
+        "lan_syn": 1,
+        "wan_syn": 1,
+        "veth_tx_packets": 0
+      }
+    },
+    {
+      "event": "uninstall",
+      "case": "service-2",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "service-3"
+    },
+    {
+      "event": "service",
+      "service": "Meta",
+      "host": "www.facebook.com",
+      "address": "57.144.222.1",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 36
+    },
+    {
+      "event": "service",
+      "service": "Meta",
+      "host": "www.whatsapp.com",
+      "address": "57.144.223.32",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 32
+    },
+    {
+      "event": "single preset",
+      "service": "Meta",
+      "domain_rules": 8,
+      "control": {
+        "host": "one.one.one.one",
+        "address": "1.0.0.1",
+        "http": 200,
+        "route": "wan",
+        "lan_syn": 1,
+        "wan_syn": 1,
+        "veth_tx_packets": 4
+      }
+    },
+    {
+      "event": "uninstall",
+      "case": "service-3",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "service-4"
+    },
+    {
+      "event": "service",
+      "service": "Twitter / X",
+      "host": "x.com",
+      "address": "172.66.0.227",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 20
+    },
+    {
+      "event": "service",
+      "service": "Twitter / X",
+      "host": "abs.twimg.com",
+      "address": "172.64.148.197",
+      "http": 400,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 45
+    },
+    {
+      "event": "single preset",
+      "service": "Twitter / X",
+      "domain_rules": 8,
+      "control": {
+        "host": "one.one.one.one",
+        "address": "1.0.0.1",
+        "http": 200,
+        "route": "wan",
+        "lan_syn": 1,
+        "wan_syn": 1,
+        "veth_tx_packets": 0
+      }
+    },
+    {
+      "event": "uninstall",
+      "case": "service-4",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "combined"
+    },
+    {
+      "event": "combined service",
+      "service": "YouTube",
+      "host": "www.youtube.com",
+      "address": "142.251.155.4",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 37
+    },
+    {
+      "event": "combined service",
+      "service": "Discord",
+      "host": "discord.com",
+      "address": "162.159.137.232",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 33
+    },
+    {
+      "event": "combined service",
+      "service": "Instagram",
+      "host": "www.instagram.com",
+      "address": "57.144.222.34",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 20
+    },
+    {
+      "event": "combined service",
+      "service": "Meta",
+      "host": "www.facebook.com",
+      "address": "57.144.222.1",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 39
+    },
+    {
+      "event": "combined service",
+      "service": "Twitter / X",
+      "host": "x.com",
+      "address": "172.66.0.227",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 52
+    },
+    {
+      "event": "CIDR",
+      "host": "one.one.one.one",
+      "address": "1.1.1.1",
+      "http": 200,
+      "route": "vpn",
+      "lan_syn": 1,
+      "wan_syn": 0,
+      "veth_tx_packets": 12
+    },
+    {
+      "event": "unlisted",
+      "host": "one.one.one.one",
+      "address": "1.0.0.1",
+      "http": 200,
+      "route": "wan",
+      "lan_syn": 1,
+      "wan_syn": 1,
+      "veth_tx_packets": 0
+    },
+    {
+      "event": "exception",
+      "host": "www.example.com",
+      "address": "104.20.23.154",
+      "http": 200,
+      "route": "wan",
+      "lan_syn": 1,
+      "wan_syn": 1,
+      "veth_tx_packets": 0
+    },
+    {
+      "event": "boot default off restores WAN"
+    },
+    {
+      "event": "uninstall",
+      "case": "combined",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "full"
+    },
+    {
+      "event": "transport",
+      "case": "full",
+      "https_udp_dns": true
+    },
+    {
+      "event": "container outage blocks client, Start restores VPN"
+    },
+    {
+      "event": "boot default on restores VPN",
+      "temporary_filesystem": "tmpfs"
+    },
+    {
+      "event": "uninstall",
+      "case": "full",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "vless"
+    },
+    {
+      "event": "transport",
+      "case": "vless",
+      "https_udp_dns": true
+    },
+    {
+      "event": "uninstall",
+      "case": "vless",
+      "wan_restored": true
+    },
+    {
+      "event": "begin",
+      "case": "hysteria2"
+    },
+    {
+      "event": "transport",
+      "case": "hysteria2",
+      "https_udp_dns": true
+    },
+    {
+      "event": "uninstall",
+      "case": "hysteria2",
+      "wan_restored": true
+    }
+  ],
+  "storage": {
+    "event": "storage",
+    "seconds": 79.3,
+    "sectors": 0,
+    "bytes": 0,
+    "requests": 0,
+    "download_bytes": 2097152,
+    "real_starts": 2,
+    "real_stops": 2
+  }
+}

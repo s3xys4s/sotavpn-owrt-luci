@@ -1,0 +1,32 @@
+package main
+
+import "testing"
+
+func TestEnvironment(t *testing.T) {
+	for _, k := range []string{"SOTA_ACCESS_KEY", "SOTA_SERVER_ID", "SOTA_PROTOCOL", "SOTA_HWID", "SOTA_PROFILE_JSON"} {
+		t.Setenv(k, "")
+	}
+	if _, err := environment(); err == nil {
+		t.Fatal("accepted missing credentials")
+	}
+	t.Setenv("SOTA_ACCESS_KEY", "fixture")
+	t.Setenv("SOTA_HWID", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
+	t.Setenv("SOTA_SERVER_ID", "7")
+	c, err := environment()
+	if err != nil || c.server != 7 || c.protocol != "auto" {
+		t.Fatal("invalid defaults", err)
+	}
+	t.Setenv("SOTA_PROFILE_JSON", `{"outbounds":[{"type":"shadowsocks","tag":"proxy","server":"127.0.0.1","server_port":10001,"method":"aes-256-gcm","password":"fixture"}]}`)
+	if _, err = environment(); err == nil {
+		t.Fatal("allowed two provisioning modes")
+	}
+	t.Setenv("SOTA_ACCESS_KEY", "")
+	c, err = environment()
+	if err != nil || len(c.fixture) == 0 {
+		t.Fatal("valid fixture rejected", err)
+	}
+	t.Setenv("SOTA_PROTOCOL", "bogus")
+	if _, err = environment(); err == nil {
+		t.Fatal("unknown protocol accepted")
+	}
+}

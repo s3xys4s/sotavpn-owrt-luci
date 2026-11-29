@@ -1,10 +1,11 @@
 # Working on Sota Gateway
 
-Start with [README.md](README.md) or [README.ru.md](README.ru.md). Both contain the full build from a clean checkout. The router release consists of `sota-gateway` and `luci-app-sota`. Make changes in the source tree and rebuild the packages. The SDK package staging area and the output under `build/` are generated.
+Start with [README.md](README.md) or [README.ru.md](README.ru.md). Both contain the full build from a clean checkout. This repository ships the OpenWrt packages `sota-gateway` and `luci-app-sota`, the MikroTik ARM64 OCI archive, its installer and the CHR SDK. Make changes in the source tree and rebuild the packages. The SDK package staging area and the output under `build/` are generated.
 
 ## Where to change things
 
 - For connection state, recovery, profiles or HWID, start in `cmd/panel/`. `cmd/panel/router.go` connects the controller to the OpenWrt core. `internal/core/` implements the IPC adapter and `internal/profile/` handles transport profiles.
+- For the MikroTik container, edit `cmd/mikrotik/` and the Linux/CHR SDK under `mikrotik/`. The panel and this supervisor share `internal/provider/` for API calls and `internal/coreupdate/` for CDN downloads, archive validation and IPC checks. Ship the MikroTik image without the vendor package or engine. Follow [the SDK guide](mikrotik/README.en.md) to run `make test` against its separate LAN client. For storage changes, `make measure-writes` measures RouterOS sectors and QEMU write requests during traffic, redundant commands and runtime Start/Stop. Verify both boot defaults with `SOTA_AUTOSTART=0` and `1`.
 - For routing lists, inspect `cmd/panel/route_*.go`, `cmd/panel/routing.go` and `cmd/panel/presets/`. For changes to the form, edit `cmd/panel/web/routing.js`; the package recipe installs the same file into LuCI. The English strings live in `cmd/panel/web/messages.json`, and the menu translation lives in `openwrt/luci-app-sota/po/ru/sota.po`.
 - For router lifecycle, inspect `openwrt/sota-gateway/files/etc/init.d/sota` and `files/usr/libexec/sota-policy` under that package. For a new LuCI RPC method, update the Go handler, the rpcd adapter, the LuCI ACL and its caller together.
 - For standalone UI controls, edit `cmd/panel/web/`. The LuCI views and toolbar are under `openwrt/luci-app-sota/files/www/luci-static/resources/`. Keep both interfaces consistent when changing shared features. Router controllers are built with `-tags=luci_only`.
@@ -29,9 +30,15 @@ Choose integration tests to match the change. The OpenWrt lab scripts operate on
 | UI or localization | Run `tools/openwrt_luci_regression.mjs` with the lab's LuCI URL. Run `tools/standalone_regression.mjs` with the standalone URL and the LuCI Sota directory URL. These require Node 22+ and Chrome/Chromium. Set `CHROME` for a custom executable. |
 | Router packaging | Use the README build for each affected release. Inspect the IPK/APK and APK signature. For a release bump, keep both package recipes, install notes and archive names consistent. |
 
+The offline MikroTik generator lives in `docs/mikrotik-configurator.html`. Keep it usable as a single local HTML file. Run `node tools/mikrotik_configurator_test.mjs` for offline generation, localization and script downloads. Exercise generated RouterOS changes on the dedicated CHR with a separate LAN client.
+
+## CI and publishing
+
+The `Router builds` workflow runs OpenWrt and the native ARM64 MikroTik build in parallel. Keep `s3xys4s/sotavpn-routeros:latest` editable in the offline generator and test both registry and file imports. Use `make package` for an engine-free OCI and verify cold starts with `make test-core-boot`. Docker Hub credentials belong only to the publishing job. Set `DOCKERHUB_USERNAME` as a repository variable and `DOCKERHUB_TOKEN` as an encrypted Actions secret. Use the dedicated collaborator identity. Never include registry credentials in the OCI, ZIP or RouterOS scripts.
+
 ## State and repository hygiene
 
-Preserve existing keys, HWIDs, UCI settings and user lists across upgrades. Start and Restart use the selected server and transport. Manual Stop restores ordinary WAN and DNS, and survives reboot. A process crash with an active tunnel calls for reconnection. Report which of those paths you tested.
+Preserve existing keys, HWIDs, UCI settings and user lists across upgrades. Start and Restart use the selected server and transport. Manual Stop restores ordinary WAN and DNS. OpenWrt preserves manual Stop after reboot. MikroTik reads `SOTA_AUTOSTART` at boot and keeps button presses in RAM. A process crash with an active tunnel calls for reconnection. Report which of those paths you tested.
 
 Use fixture credentials in tests. Keep subscription keys, provider profiles, real device state, APK private keys, browser profiles and raw diagnostic logs outside Git. A package build needs no subscription. Check the staged file list before committing. `tools/lab/history/` holds older one-off browser probes; the maintained regression entry points are in the table above.
 

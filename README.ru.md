@@ -1,18 +1,22 @@
 # Sota Gateway
 
-[![Сборка OpenWrt и регрессионные тесты](https://github.com/s3xys4s/sotavpn-owrt-luci/actions/workflows/openwrt-release.yml/badge.svg?branch=master)](https://github.com/s3xys4s/sotavpn-owrt-luci/actions/workflows/openwrt-release.yml)
-[![Последний релиз](https://img.shields.io/github/v/release/s3xys4s/sotavpn-owrt-luci)](https://github.com/s3xys4s/sotavpn-owrt-luci/releases/latest)
+[![Сборка OpenWrt и регрессионные тесты](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml/badge.svg?branch=master)](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
+[![Последний релиз](https://img.shields.io/github/v/release/s3xys4s/sotavpn-router)](https://github.com/s3xys4s/sotavpn-router/releases/latest)
 [![OpenWrt ARM64](https://img.shields.io/badge/OpenWrt-ARM64-00B5E2?logo=openwrt&logoColor=white)](#сборка-пакетов-openwrt)
 
 [English](README.md) · [Инструкции для ИИ-агентов](AGENTS.md)
 
-Sota Gateway подключает ARM64-роутер с OpenWrt к VPN Sota Connect. Устройства в локальной сети используют роутер как шлюз. В LuCI можно выбрать сервер и протокол, направить отдельные IPv4-сети и домены через VPN или WAN и сравнить внешние IP обоих соединений.
+Sota Gateway подключает ARM64-роутеры с OpenWrt и MikroTik RouterOS к Sota Connect. Для OpenWrt есть интерфейс LuCI с выбором сервера, DNS и маршрутов. Для MikroTik есть контейнер RouterOS и автономный HTML-конфигуратор.
 
 Sota Gateway — **проект, сгенерированный ИИ** с помощью OpenAI Codex. Шлюз использует оригинальное VPN-ядро `kittend` из Sota Connect.
 
-## Установка и подключение
+## Установка на MikroTik
 
-**1. Скачайте комплект для своего Routerich AX3000.** В LuCI откройте **Статус → Обзор** и посмотрите версию OpenWrt. В разделе **Assets** последнего релиза выберите ZIP для своей прошивки. [Скачать готовые пакеты](https://github.com/s3xys4s/sotavpn-owrt-luci/releases/latest)
+Скачайте [конфигуратор](https://github.com/s3xys4s/sotavpn-router/raw/refs/heads/master/docs/mikrotik-configurator.html) и откройте его в браузере. В разделе **Роутер и образ** по умолчанию указан `s3xys4s/sotavpn-routeros:latest`. Поле репозитория и тега можно отредактировать или выбрать локальный ARM64-архив. Введите параметры подписки Sota и сети, затем выполните **Проверку** и **Установку** в терминале WinBox. При каждом холодном запуске официальное ядро загружается в RAM. [Docker Hub](https://hub.docker.com/r/s3xys4s/sotavpn-routeros) · [Установка и SDK для MikroTik](mikrotik/README.md)
+
+## Установка на OpenWrt
+
+**1. Скачайте комплект для своего Routerich AX3000.** В LuCI откройте **Статус → Обзор** и посмотрите версию OpenWrt. В разделе **Assets** последнего релиза выберите ZIP для своей прошивки. [Скачать готовые пакеты](https://github.com/s3xys4s/sotavpn-router/releases/latest)
 
 | Версия OpenWrt | Окончание имени ZIP | Менеджер пакетов |
 | --- | --- | --- |
@@ -119,6 +123,8 @@ ls "build/candidate-filogic-$version"
 
 ## Релизы на GitHub
 
+Workflow **Router builds** параллельно собирает OpenWrt и ARM64-образ для MikroTik. Для публикации в Docker Hub задайте переменную Actions `DOCKERHUB_USERNAME` и секрет `DOCKERHUB_TOKEN` отдельного Docker ID с доступом к репозиторию образа. Основная ветка публикует `latest` и `sha-<коммит>`, релиз также получает соответствующий допустимый Docker-тег. В GitHub Release входят установочный ZIP для MikroTik, SDK с исходниками и OCI-архив.
+
 Поставьте Git-тег на коммит, который хотите выпустить, в любой ветке. Команды ниже помечают текущий коммит.
 
 ```sh
@@ -128,7 +134,7 @@ git push origin v0.1.0
 
 GitHub Actions запускает Go-тесты, собирает пакеты для обеих версий OpenWrt и прикладывает к релизу IPK, подписанные APK, открытый ключ, два установочных ZIP для Routerich и `SHA256SUMS`. Версии пакетов берутся из двух Makefile в `openwrt/`. При изменении содержимого пакета увеличьте его `PKG_RELEASE`, чтобы роутер распознал обновление.
 
-Для собственного форка задайте Actions-секрет репозитория `SOTA_APK_SIGNING_KEY` с закрытым ключом подписи APK в формате PEM. Используйте тот же ключ для следующих обновлений. Чтобы проверить сборку перед выпуском тега, выберите **Actions → OpenWrt packages → Run workflow**. Готовые файлы можно скачать из результатов ручного запуска.
+Для собственного форка задайте Actions-секрет репозитория `SOTA_APK_SIGNING_KEY` с закрытым ключом подписи APK в формате PEM. Используйте тот же ключ для следующих обновлений. Чтобы проверить сборку перед выпуском тега, выберите **Actions → Router builds → Run workflow**. Готовые файлы можно скачать из результатов ручного запуска.
 
 Регресс запускается при каждом push в ветку и для каждого pull request. В Chrome проверяется удаление и восстановление обоих списков ChatGPT. Два задания на ARM64 устанавливают собранные IPK/APK в чистые файловые системы Routerich. На локальных тестовых данных они проверяют LuCI и rpcd, обработку LAN-пакетов и CIDR-исключений, точные домены и wildcard, DoH с проверкой сертификата, трафик через туннель и отказ ядра. Публикация тега ждёт успешного результата обоих заданий. В pull request используется временный ключ подписи APK. Проверки с действующей подпиской и полной перезагрузкой ВМ описаны в [отчёте стенда](openwrt/REGRESSION.md).
 
@@ -149,6 +155,7 @@ go build -o build/gateway ./cmd/gateway
 | --- | --- |
 | `cmd/panel/`, `cmd/panel/web/`, `cmd/panel/presets/` | Контроллер, отдельная веб-панель, общий редактор правил, переводы и встроенные списки |
 | `cmd/gateway/`, `internal/`, `deploy/linux/` | Linux-шлюз, IPC, обработка профиля и службы systemd |
+| `cmd/mikrotik/`, `mikrotik/`, `docs/mikrotik-configurator.html` | Контроллер RouterOS, стенд CHR, сборка OCI и автономный конфигуратор |
 | `openwrt/` | Рецепты пакетов, страницы LuCI, настройки UCI, доступ rpcd, служба procd и правила nftables |
 | `tools/`, `research/` | Сборка, регресс, описание совместимости ядра и результаты лабораторных проверок |
 

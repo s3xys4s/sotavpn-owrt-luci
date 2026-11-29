@@ -1,153 +1,28 @@
 package main
 
 import (
-	"archive/tar"
-	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	_ "embed"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-
+	"sota-gateway/internal/core"
+	"sota-gateway/internal/coreupdate"
 	"strings"
 	"time"
-
-	"sota-gateway/internal/core"
 )
 
-const coreCDN = "https://sotacdn.net/releases/sota-connect/latest/sota-connect-linux-arm64.deb"
 const coreExecutable = "/usr/libexec/sota/kittend"
 const pendingCoreFile = "/var/run/sota/pending-core"
-const maxDeb = 128 << 20
 
-//go:embed core-release.json
-var bundledRelease []byte
-
-type coreRelease struct {
-	CoreMD5     string   `json:"core_md5,omitempty"`
-	Version     string   `json:"version"`
-	Build       int      `json:"build"`
-	Runtime     string   `json:"runtime"`
-	PackageHash string   `json:"package_sha256"`
-	CoreHash    string   `json:"core_sha256"`
-	From        []string `json:"upgrade_from"`
-}
 type coreUpdateReport struct {
 	Running bool   `json:"running"`
 	Message string `json:"message,omitempty"`
 }
 
-var updateClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, DisableKeepAlives: true, DisableCompression: true, TLSHandshakeTimeout: 10 * time.Second}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-
-func validDigest(s string) bool {
-	b, err := hex.DecodeString(s)
-	return err == nil && len(b) == sha256.Size
-}
-
-func parseCoreRelease(data []byte) (coreRelease, error) {
-	var c coreRelease
-	err := json.Unmarshal(data, &c)
-	if err != nil || c.Build <= 0 || c.Version == "" || c.Runtime == "" || !validDigest(c.PackageHash) || !validDigest(c.CoreHash) || len(c.From) == 0 {
-		return c, errors.New("Некорректный каталог обновлений ядра")
-	}
-	for _, h := range c.From {
-		if !validDigest(h) {
-			return c, errors.New("Некорректный каталог обновлений ядра")
-		}
-	}
-	return c, nil
-}
-
-func hashFile(path string) (string, error) {
-	f, e := os.Open(path)
-	if e != nil {
-		return "", e
-	}
-	defer f.Close()
-	h := sha256.New()
-	_, e = io.Copy(h, f)
-	return hex.EncodeToString(h.Sum(nil)), e
-}
-
-// The reviewed Debian package consists of ar members. Only this regular file
-// from data.tar.gz is copied. No package scripts or archive paths are executed.
-func extractCore(deb io.Reader, out io.Writer, expected string) error {
-	bad := errors.New("Некорректный пакет ядра")
-	var magic [8]byte
-	if _, e := io.ReadFull(deb, magic[:]); e != nil || string(magic[:]) != "!<arch>\n" {
-		return bad
-	}
-	for {
-		name, n, e := readDebHeader(deb)
-		if e != nil {
-			return bad
-		}
-		if name != "data.tar.gz" {
-			if _, e = io.CopyN(io.Discard, deb, n+n%2); e != nil {
-				return bad
-			}
-			continue
-		}
-		g, e := gzip.NewReader(io.LimitReader(deb, n))
-		if e != nil {
-			return bad
-		}
-		defer g.Close()
-		tr := tar.NewReader(io.LimitReader(g, 320<<20))
-		for {
-			f, e := tr.Next()
-			if e != nil {
-				return bad
-			}
-			if strings.TrimPrefix(f.Name, "./") != "usr/libexec/sota-connect/kittend" {
-				continue
-			}
-			if f.Typeflag != tar.TypeReg || f.Size <= 0 || f.Size > 96<<20 {
-				return bad
-			}
-			h := sha256.New()
-			if _, e = io.CopyN(io.MultiWriter(out, h), tr, f.Size); e != nil {
-				return e
-			}
-			if expected != "" && hex.EncodeToString(h.Sum(nil)) != expected {
-				return errors.New("Контрольная сумма ядра не совпадает")
-			}
-			return nil
-		}
-	}
-}
-
-func probeCore(ctx context.Context, path, dir string, c *coreRelease) error {
-	if err := verifyCoreELF(path); err != nil {
-		return err
-	}
-	sock := filepath.Join(dir, "probe.sock")
-	cmd := exec.CommandContext(ctx, path, "--endpoint", sock, "--state-dir", dir)
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	adapter := core.Adapter{Endpoint: sock}
-	deadline := time.Now().Add(12 * time.Second)
-	for time.Now().Before(deadline) {
-		st, err := adapter.Status()
-		if err == nil && st.State != nil && *st.State == 0 && strings.HasPrefix(st.Version, "kittencore/") && len(st.Version) < 256 &&
-			(c.Runtime == "" || c.Runtime == st.Version) {
-			c.Runtime = st.Version
-			return nil
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	return errors.New("Новое ядро не подтвердило совместимость IPC")
-}
+var prepareCore = coreupdate.Prepare
 
 // Version strings can be reused by two upstream builds. Compare the running
 // process with the installed executable before recording activation.
@@ -195,8 +70,8 @@ func (r *routerControl) loadPendingCore() {
 		return
 	}
 	digest, runtime, ok := strings.Cut(string(data), "\n")
-	if ok && validDigest(digest) && runtime != "" {
-		current, err := hashFile(coreExecutable)
+	if ok && coreupdate.ValidDigest(digest) && runtime != "" {
+		current, err := coreupdate.HashFile(coreExecutable)
 		if err == nil && current == digest {
 			r.pendingCore = runtime
 			return
@@ -261,119 +136,27 @@ func (r *routerControl) activateOnConnect() error {
 func (a *app) installCore() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
-	c, err := siteRelease(ctx)
-	if err != nil {
-		return "", err
-	}
-	baseline, err := parseCoreRelease(bundledRelease)
-	if err != nil {
-		return "", err
-	}
 	dest := filepath.Join(filepath.Dir(coreExecutable), ".core-update")
-	old, installedMD5, err := fileDigests(coreExecutable)
+	candidate, err := prepareCore(ctx, coreExecutable, dest, "/tmp")
 	if err != nil {
 		return "", err
 	}
-	var installed coreRelease
-	switch {
-	case old == baseline.CoreHash:
-		installed = baseline
-		var known coreRelease
-		if b, e := os.ReadFile(filepath.Join(dest, old+".json")); e == nil && json.Unmarshal(b, &known) == nil && known.CoreHash == old && known.Build > installed.Build {
-			installed = known
-		}
-	case slices.Contains(baseline.From, old): // Reproducible engine bundled with the gateway.
-	default:
-		data, e := os.ReadFile(filepath.Join(dest, old+".json"))
-		if e != nil || json.Unmarshal(data, &installed) != nil || installed.CoreHash != old || installed.Build <= 0 || installed.Runtime == "" {
-			return "", errors.New("Каталог не разрешает замену установленного ядра")
-		}
-	}
-	if c.Build < baseline.Build || c.Build < installed.Build || c.Build == baseline.Build && c.Version != baseline.Version {
-		return "", errors.New("Сайт предлагает более старую или другую сборку")
-	}
-	if c.Build == baseline.Build {
-		c.PackageHash = baseline.PackageHash
-		c.CoreHash = baseline.CoreHash
-		c.Runtime = baseline.Runtime
-	}
-	if c.Build == installed.Build && (c.Version != installed.Version || c.CoreMD5 != installedMD5) {
-		return "", errors.New("Сайт предлагает более старую или другую сборку")
-	}
-	if c.CoreMD5 == installedMD5 && installed.Runtime != "" {
-		if c.CoreHash != "" && c.CoreHash != old {
-			return "", errors.New("Контрольная сумма ядра не совпадает")
-		}
-		c.CoreHash = old
-		c.Runtime = installed.Runtime
-		if c.Build > installed.Build {
-			if err := rememberCore(dest, c); err != nil {
-				return "", err
-			}
-		}
-		a.mu.Lock()
-		defer a.mu.Unlock()
-		return a.finishCore(c)
-	}
-	dir, err := os.MkdirTemp("/tmp", "sota-update-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(dir)
-	pkg := filepath.Join(dir, "sota.deb")
-	if err := downloadCorePackage(ctx, pkg, c); err != nil {
-		return "", err
-	}
-	f, err := os.Open(pkg)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	actual, err := readSiteMetadata(io.LimitReader(f, metadataLimit))
-	if err != nil || actual.Version != c.Version || actual.CoreMD5 != c.CoreMD5 {
-		return "", errSiteMetadata
-	}
-	if _, err := f.Seek(0, io.SeekStart); err != nil {
-		return "", err
-	}
-	// Same filesystem as the installed binary, allowing an atomic rename.
-	if err := os.MkdirAll(dest, 0700); err != nil {
-		return "", err
-	}
-	name := filepath.Join(dest, "next")
-	stage, err := os.OpenFile(name, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0600)
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(name)
-	err = extractCore(f, stage, c.CoreHash)
-	if err == nil {
-		err = stage.Chmod(0755)
-	}
-	if err == nil {
-		err = stage.Sync()
-	}
-	if err = errors.Join(err, stage.Close()); err != nil {
-		return "", err
-	}
-	digest, md, err := fileDigests(name)
-	if err != nil {
-		return "", err
-	}
-	if md != c.CoreMD5 || c.CoreHash != "" && c.CoreHash != digest {
-		return "", errors.New("Контрольная сумма ядра не совпадает")
-	}
-	c.CoreHash = digest
-	if err := probeCore(ctx, name, dir, &c); err != nil {
-		return "", err
+	name, c, old := candidate.Path, candidate.Release, candidate.Previous
+	if name != "" {
+		defer os.Remove(name)
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if current, e := hashFile(coreExecutable); e != nil || current != old {
+	if current, e := coreupdate.HashFile(coreExecutable); e != nil || current != old {
 		return "", errors.New("Установленное ядро изменилось во время обновления")
 	}
-	if err := rememberCore(dest, c); err != nil {
-		return "", err
+	if candidate.Remember {
+		if err := rememberCore(dest, c); err != nil {
+			return "", err
+		}
+	}
+	if name == "" {
+		return a.finishCore(c)
 	}
 	previous, err := a.router.core.Status()
 	if err != nil || previous.Version == "" {
@@ -416,7 +199,7 @@ func (a *app) installCore() (string, error) {
 
 // Key metadata by the installed executable's digest. A power loss on either
 // side of the rename leaves metadata for the binary that survived.
-func rememberCore(dir string, c coreRelease) error {
+func rememberCore(dir string, c coreupdate.Release) error {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return err
 	}
@@ -427,7 +210,7 @@ func rememberCore(dir string, c coreRelease) error {
 	return atomicFile(filepath.Join(dir, c.CoreHash+".json"), b)
 }
 
-func (a *app) finishCore(c coreRelease) (string, error) {
+func (a *app) finishCore(c coreupdate.Release) (string, error) {
 	r := a.router
 	st, err := r.core.Status()
 	if err != nil {
