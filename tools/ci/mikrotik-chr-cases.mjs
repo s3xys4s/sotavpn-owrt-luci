@@ -27,7 +27,7 @@ try {
     if(process.argv.length>2 && !process.argv.slice(2).includes(job.name)) continue;
     await page.reload();
     process.stderr.write("Exporting " + job.name + "\n");
-    const values = {imageSource:"file",key:config.key,server:String(config.server),hwid:config.hwid,clients:"192.0.2.10/32",
+    const values = {imageSource:config.imageSource || "file",key:config.key,server:String(config.server),hwid:config.hwid,clients:"192.0.2.10/32",
       dns:"10.0.2.3",mode:job.mode,protocol:job.protocol||"auto",include:job.name==="combined"?"1.1.1.1/32\n*.example.com":"",
       exclude:job.name==="combined"?"www.example.com":""};
     await page.evaluate(values=>{

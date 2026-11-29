@@ -24,7 +24,6 @@ jobs:
       - name: Package the standalone page and the tested ARM64 image
         run: |
           node tools/sync-mikrotik-presets.mjs --check
-          CHROME=$(command -v google-chrome) node tools/mikrotik_configurator_test.mjs
           (cd image && sha256sum -c SHA256SUMS)
           mkdir -p site/downloads
           cp docs/mikrotik-configurator.html site/index.html

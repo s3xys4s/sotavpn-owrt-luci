@@ -55,7 +55,7 @@ a{color:var(--green)}
 <p class="wide hint" id="archiveLink" hidden><a href="https://github.com/s3xys4s/sotavpn-router/releases/latest/download/sota-routeros-arm64.tar" data-en="Download the ARM64 image from GitHub Releases">Скачать образ ARM64 из GitHub Releases</a></p>
 <label class="wide tick" id="consumeBox" hidden><input type="checkbox" id="consume"><span data-en="Delete the uploaded .tar after a successful import">Удалить загруженный .tar после успешного импорта</span></label>
 <label class="wide"><span data-en="Existing HWID (optional)">Прежний HWID (необязательно)</span><input id="hwid" maxlength="64" spellcheck="false"></label></div><p class="hint tight" data-en="By default the router derives its HWID from its serial number or CHR system ID. Status shows the resulting HWID. Enter a value only to keep a previously registered ID.">Роутер вычисляет HWID по серийному номеру, а CHR — по системному ID. Готовый HWID виден в «Статусе». Заполните поле, чтобы сохранить ранее зарегистрированный HWID.</p></details>
-<div class="part"><button class="primary" data-en="Generate commands" type="submit">Сгенерировать команды</button><p class="error" id="error" role="alert"></p></div>
+<div class="part"><button class="primary" data-en="Generate installer" type="submit">Сформировать установщик</button><p class="error" id="error" role="alert"></p></div>
 </form>
 <div class="work"><section class="panel" aria-labelledby="outputHeading"><div class="work-head"><h2 id="outputHeading" data-en="RouterOS commands">Команды RouterOS</h2><div class="tabs" aria-label="RouterOS">
 <button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="servers" data-en="Server IDs">Серверы</button><button data-tab="reconfigure" data-en="Settings">Перенастройка</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
@@ -415,7 +415,7 @@ function initConfigurator() {
   const labels = [...document.querySelectorAll("[data-en]")].map(el => [el,el.textContent]);
   const hints = {
     check:["Вставьте в New Terminal перед установкой. Проверка только читает настройки.","Paste into New Terminal before installing. This check only reads settings."],
-    install:["В предпросмотре ключ скрыт. Копия и файл содержат настоящий ключ.","The preview masks the key. The clipboard and download contain the actual key."],
+    install:["Выполните этот скрипт один раз. Он создаст команды в System → Scripts. Копия и скачанный файл содержат ключ подписки.","Run this script once. It creates the service controls under System → Scripts. The copied and downloaded script contains your subscription key."],
     start:["Новые соединения выбранных клиентов пойдут по правилам VPN.","New connections from the selected clients follow the VPN rules."],
     stop:["Возвращает клиентам обычный WAN до следующей загрузки.","Restores ordinary WAN for these clients until the next boot."],
     servers:["Запросит актуальные ID и названия серверов для ключа установленного контейнера. При пустом ID контейнер можно запустить для просмотра каталога.","Reads the live catalog for the installed subscription. Start the container with an empty server ID for catalog-only use."],

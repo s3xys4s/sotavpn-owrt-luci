@@ -173,7 +173,11 @@ def check_host(host, direction, matched=None):
     for ip in ips[:3]:
         if matched:
             present=call(f':put [:len [/ip/firewall/address-list/find where list="{matched}" and address={ip} and dynamic=yes]]')
-            if present=="0": raise AssertionError("DNS did not populate "+matched+" for "+host)
+            if present=="0":
+                # A bundled CIDR can already cover the answer before the FWD rule is used.
+                rows=call(f':foreach r in=[/ip/firewall/address-list/find where list="{matched}" and dynamic=no] do={{ :put [/ip/firewall/address-list/get $r address] }}',timeout=120)
+                if not any(ipaddress.ip_address(ip) in ipaddress.ip_network(row,strict=False) for row in rows.splitlines()):
+                    raise AssertionError("DNS did not populate "+matched+" for "+host)
         try: return counted_request(host,ip,direction)
         except RuntimeError as exc: last=exc
     raise RuntimeError(host+": "+str(last))
