@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prepare the two release SDKs used for Routerich AX3000. Print the SDK path on stdout.
+# Prepare the mediatek/filogic release SDK and print its path on stdout.
 set -eu
 case "${1:-}" in
     24.10.8)

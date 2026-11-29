@@ -20,12 +20,14 @@ The **Server IDs** script reads the live subscription catalog. You can install w
 
 ## Install on OpenWrt
 
-**1. Download the bundle for your Routerich AX3000.** In LuCI, open **Status → Overview** and check the OpenWrt version. Under **Assets** in the latest release, choose the ZIP for that firmware. [Download the release bundles](https://github.com/s3xys4s/sotavpn-router/releases/latest)
+**1. Choose the bundle for your OpenWrt version.** The prebuilt packages use the `aarch64_cortex-a53` architecture. Check the firmware version in LuCI under **Status → Overview**, or run `grep -E '^DISTRIB_(RELEASE|ARCH)=' /etc/openwrt_release` over SSH to see both the version and package architecture. If both match, choose the corresponding ZIP under **Assets**. [Download the release bundles](https://github.com/s3xys4s/sotavpn-router/releases/latest)
 
 | OpenWrt version | ZIP filename ends in | Package manager |
 | --- | --- | --- |
 | 24.10.8 | `OpenWrt-24.10.8.zip` | `opkg` (IPK) |
 | 25.12.6 | `OpenWrt-25.12.6.zip` | `apk` (APK) |
+
+For another ARM64 package architecture, build the packages with the OpenWrt SDK for your target and firmware version. [Build instructions](#build-the-openwrt-packages)
 
 **2. Copy the files to the router.** On your computer, extract the entire ZIP into an empty folder named `sota-install`. Open a terminal in its parent directory and replace `192.168.1.1` with your router's IP. The first command shows the board, firmware and free space. Allow room in `/tmp` for the extracted ZIP and about 42 MiB in `/overlay` for the executables, plus space for dependencies.
 
@@ -86,7 +88,7 @@ Enable **Automatically update the core daily** to check the Sota website immedia
 
 ## Build the OpenWrt packages
 
-The steps below build the gateway and LuCI packages for **Routerich AX3000**, target `mediatek/filogic`, architecture `aarch64_cortex-a53`. Choose the release matching the router's **Status → Overview**. 24.10.8 produces IPK packages. 25.12.6 produces signed APK packages and the public key. [24.10.8 SDK](https://downloads.openwrt.org/releases/24.10.8/targets/mediatek/filogic/) · [25.12.6 SDK](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/)
+The release bundles are built with the `mediatek/filogic` SDK for the `aarch64_cortex-a53` package architecture. Choose the release matching the router's **Status → Overview**. 24.10.8 produces IPK packages. 25.12.6 produces signed APK packages and the public key. [24.10.8 SDK](https://downloads.openwrt.org/releases/24.10.8/targets/mediatek/filogic/) · [25.12.6 SDK](https://downloads.openwrt.org/releases/25.12.6/targets/mediatek/filogic/)
 
 Use an x86-64 Linux build machine or WSL2, a case-sensitive Linux filesystem, Go 1.23 or newer and Python 3.9 or newer. Install the OpenWrt SDK host prerequisites. On Debian/Ubuntu a typical setup is shown below. Run the build commands as a regular user from the repository root.
 
@@ -123,7 +125,7 @@ sh tools/build_openwrt.sh "$sdk" "build/candidate-filogic-$version"
 ls "build/candidate-filogic-$version"
 ```
 
-For an already prepared AArch64 SDK, pass its absolute path to `tools/build_openwrt.sh`. The packaging script checks the engine SHA-256 and the controller build tag. To produce both Routerich ZIPs with install notes and SHA-256 manifests after building both versions, run `pwsh -File tools/bundle-routerich.ps1` (PowerShell 7.2+).
+For an already prepared AArch64 SDK, pass its absolute path to `tools/build_openwrt.sh`. The packaging script checks the engine SHA-256 and the controller build tag. To produce both OpenWrt ZIPs with install notes and SHA-256 manifests after building both versions, run `pwsh -File tools/bundle-openwrt.ps1` (PowerShell 7.2+).
 
 ## GitHub releases
 
@@ -136,11 +138,11 @@ git tag v0.3.0
 git push origin v0.3.0
 ```
 
-GitHub Actions runs the Go tests, builds both OpenWrt targets and publishes the IPKs, signed APKs, public key, two Routerich install ZIPs and `SHA256SUMS` on the tag's GitHub Release. Package versions come from the two OpenWrt Makefiles. Bump the relevant `PKG_RELEASE` when shipping changed package contents so the router can recognize an upgrade.
+GitHub Actions runs the Go tests, builds both OpenWrt targets and publishes the IPKs, signed APKs, public key, two OpenWrt install ZIPs and `SHA256SUMS` on the tag's GitHub Release. Package versions come from the two OpenWrt Makefiles. Bump the relevant `PKG_RELEASE` when shipping changed package contents so the router can recognize an upgrade.
 
 For a fork, set the repository Actions secret `SOTA_APK_SIGNING_KEY` to the PEM private key used for APK releases. Keep using the same key for updates. To test a build before tagging, select **Actions → Router builds → Run workflow**. The manual run produces downloadable build artifacts.
 
-Every branch push and pull request runs regression tests. Chrome checks that both ChatGPT lists can be removed and restored. Two native ARM64 jobs install the built IPKs/APKs into clean Routerich OpenWrt filesystems. They exercise LuCI and rpcd, real LAN packet classification and CIDR exceptions, domain and wildcard DNS rules, authenticated DoH, tunnel traffic and core failure using local fixtures. Both jobs must pass before tag publication. A pull request uses a temporary APK key. The live subscription and full VM reboot checks are documented in [the lab regression report](openwrt/REGRESSION.md).
+Every branch push and pull request runs regression tests. Chrome checks that both ChatGPT lists can be removed and restored. Two native ARM64 jobs install the built IPKs/APKs into clean OpenWrt root filesystems. They exercise LuCI and rpcd, real LAN packet classification and CIDR exceptions, domain and wildcard DNS rules, authenticated DoH, tunnel traffic and core failure using local fixtures. Both jobs must pass before tag publication. A pull request uses a temporary APK key. The live subscription and full VM reboot checks are documented in [the lab regression report](openwrt/REGRESSION.md).
 
 A Chrome test opens the compiled standalone panel at mobile width with fixture RPC responses. It exercises both languages, Start/Stop/Restart, transport selection, IP diagnostics, log filtering, DoH, routing exceptions, and uploading a TXT file across multiple RPC chunks.
 
@@ -163,4 +165,4 @@ go build -o build/gateway ./cmd/gateway
 | `openwrt/` | Package recipes, LuCI views, UCI defaults, rpcd access, procd and nftables rules |
 | `tools/`, `research/` | Build and regression tools, upstream compatibility contract and lab reports |
 
-The router release was exercised with an ARM64 OpenWrt VM and a separate LAN client. The final packages were also installed into the official Routerich root filesystems for both releases. Physical Routerich hardware remains untested. The reports and Linux lab notes are in Russian. [Regression report](openwrt/REGRESSION.md) · [Routerich install notes](openwrt/ROUTERICH.md) · [Linux lab](docs/linux-lab.ru.md)
+**Test coverage.** Installation and LuCI were tested in the official OpenWrt 24.10.8 and 25.12.6 root filesystems for the **Routerich AX3000**. End-to-end VPN traffic was tested on an ARM64 OpenWrt VM with a separate LAN client. A physical AX3000 test is still pending. The reports and Linux lab notes are in Russian. [Regression report](openwrt/REGRESSION.md) · [OpenWrt install guide](openwrt/INSTALL.md) · [Linux lab](docs/linux-lab.ru.md)

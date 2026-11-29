@@ -92,13 +92,13 @@ jobs:
 
       - name: Package and verify install bundles
         shell: pwsh
-        run: ./tools/bundle-routerich.ps1
+        run: ./tools/bundle-openwrt.ps1
 
       - name: Collect release files
         run: |
           mkdir dist
           cp build/candidate-filogic-24.10.8/*.ipk build/candidate-filogic-25.12.6/*.apk \
-            build/candidate-filogic-25.12.6/sota-lab.pem build/release/routerich-ax3000/*.zip dist/
+            build/candidate-filogic-25.12.6/sota-lab.pem build/release/openwrt/*.zip dist/
           cd dist
           sha256sum -- *.ipk *.apk *.pem *.zip > SHA256SUMS
           sha256sum -c SHA256SUMS
