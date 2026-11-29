@@ -21,13 +21,15 @@ With the configurator you can install with an empty Server ID. Start the contain
 
 The first script prints the live subscription catalog with ID, country and name. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`) and boot setting (`0` or `1`). Enter keeps each value. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**. The subscription key is edited there.
 
+Start and Stop record your current choice on the RouterOS RAM disk. If RouterOS restarts its management services and reruns the startup script, it restores that choice. Rebooting the router clears the RAM disk and applies `SOTA_AUTOSTART` again.
+
 New installations pass the RouterBOARD serial number or CHR system ID as the Linux machine-id input to the same SHA-256 routine as OpenWrt. **Status** shows the effective HWID. An explicit `SOTA_HWID` preserves the identity of a previously registered device. Opening the configurator or changing servers has no effect on this ID.
 
 The generator targets one installation on ARM64 RouterOS 7.24.x or newer in the 7.x series, with the Container package and container and scheduler device modes enabled. Domain routing requires clients to query this router. Static FWD entries use the router's current resolver, including configured DoH. Direct exceptions take priority. Domains sharing an IP can share a route. Use fresh DNS queries and new connections to check changes. IPv6 follows existing router policy. Review custom firewalls, VRFs and L3 hardware offload for compatibility. The downloaded Install script contains the key. Delete it immediately after import, or leave the generated file under its original name in the Files root for Uninstall to remove. Uninstall checks the file header before deleting it. After an interrupted installation, run Uninstall before retrying. Uninstall removes the 0.3.0 layer directory, RAM disk, env, DNS entries and routing objects. Select **Delete the uploaded .tar after a successful import** to also consume your installation archive. For an installation made before 0.3.0, use the checkbox on the Uninstall tab to delete its old `sota-image-layers` directory as well. Confirm that it contains only the old installation. The script checks for other containers using that layer store.
 
 Installing domain rules flushes the RouterOS DNS cache once. The next client lookup then populates the new address lists even for names resolved before installation. If an application still has its own cached address, refresh that client cache or wait for expiry.
 
-The factory-image CHR regression installs the browser downloads, checks the five service presets from the earlier release and their combination, and measures runtime disk writes. [Recorded results](benchmarks/chr-arm64-clean-install.json)
+On a factory CHR, the 0.3.0 installer fetched its own image, installed six commands and detected the LAN subnet. The regression also checked manual client selection, the live server catalog and restoration of ordinary WAN after uninstall. [0.3.0 results](benchmarks/chr-arm64-0.3.0.json) · [Earlier five-service and disk-write measurements](benchmarks/chr-arm64-clean-install.json)
 
 ## Download the engine into RAM
 

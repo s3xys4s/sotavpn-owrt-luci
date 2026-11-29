@@ -1,0 +1,46 @@
+{
+  "date_utc": "2026-11-29",
+  "router": "MikroTik CHR 7.24.6 ARM64",
+  "client": "Independent Linux LAN namespace, IPv4",
+  "public_installer_configurator_sha256": "658bc548b788a556d1aaf89466b1118ab3e76e14e2849b850ea892bc357e21e0",
+  "final_configurator_sha256": "5756fa766c255f74378248de7b0578dd30d7f8cfa8fcc3fc1cca230f36c7a263",
+  "oci_tar_sha256": "b3a8ef25d898f6ed2e0910bdc3df58c7d996c461c75c589b3658c322123bea76",
+  "public_install": {
+    "only_file_uploaded": "sota-install.rsc",
+    "image_source": "Project GitHub Pages over HTTPS to RouterOS tmpfs",
+    "temporary_archive_removed": true,
+    "installed_commands": ["sota-start", "sota-stop", "sota-status", "sota-servers", "sota-reconfigure", "sota-remove"],
+    "live_server_rows": 41,
+    "three_blank_reconfiguration_answers_preserved_env": true,
+    "native_uninstall_removed_itself_and_installer": true,
+    "unrelated_file_with_similar_name_preserved": true
+  },
+  "client_selection": {
+    "detected_lan_prefix": "192.0.2.0/24",
+    "manual_lan_host": "192.0.2.10/32",
+    "ambiguous_lan_refused_before_installation": true
+  },
+  "full_tunnel_without_lists": {
+    "dns_worked": true,
+    "https_and_udp_stun_used_same_vpn_exit": true,
+    "uninstall_restored_original_wan": true
+  },
+  "all_presets": {
+    "selected_snapshots": 14,
+    "installed_static_dns_records": 24537,
+    "recovery_reproduction": "With boot disabled and the tunnel running, RouterOS reported a service malfunction and replayed the boot scheduler. The previous installer enabled the WAN override. Applied Start, Stop and scheduler code from the final generated installer on the same live guest, then cleared the script global and replayed the scheduler with a stale WAN override.",
+    "measurement": "HTTPS from the LAN client. Capture TCP SYN headers on the QEMU LAN and WAN interfaces, and check the container veth packet counter.",
+    "vpn_samples": ["www.youtube.com", "discord.com", "www.instagram.com", "www.facebook.com", "x.com", "chatgpt.com", "api.telegram.org", "1.1.1.1/32"],
+    "each_vpn_sample": {"lan_syn": 1, "wan_syn": 0, "container_tx_increased": true},
+    "wan_samples": ["1.0.0.1 (unlisted)", "www.example.com (exact exception under included wildcard)", "yandex.ru (Russian bypass)"],
+    "each_wan_sample": {"lan_syn": 1, "wan_syn": 1},
+    "replayed_scheduler_kept_manual_start_with_boot_off": true,
+    "replayed_scheduler_kept_manual_stop_with_boot_on": true,
+    "router_reboot_cleared_ram_override_and_restored_boot_off_wan": true,
+    "native_uninstall_restored_wan_and_removed_installer_and_routing_objects": true
+  },
+  "legacy_uninstall": {
+    "owned_legacy_layer_directory_removed": true,
+    "unrelated_files_preserved": true
+  }
+}
