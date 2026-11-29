@@ -18,6 +18,7 @@ def main(archive):
     call("/ip/dns/set allow-remote-requests=yes")
     call("/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment=base-fasttrack")
     call('/file/add name=keep.txt type=file contents="baseline"')
+    call('/file/add name=ci-fallback type=directory')
     exercise(archive)
     interface_only(archive)
 
@@ -92,6 +93,11 @@ def exercise(archive):
             if case=="full": call('/file/add name=sota-stop.rsc type=file contents="user script"')
             for name in ("start","stop","status","servers","reconfigure","update-core","import-core","remove"):
                 assert call(f':put [:len [/system/script/find where name="sota-{name}" and comment="sota-configurator-v1"]]')=="1"
+            if case=="full":
+                assert call(':put [/system/scheduler/get [find where name="sota-weekly-fallback"] interval]') in ("1w","7d")
+                assert call(':put [/container/mounts/get [find where dst="/fallback"] mode]')=="ro"
+                call("/system/script/run sota-weekly-fallback")
+                assert not call('/file/print terse where name~"ci-fallback/sota-weekly"')
             subnet=call(':put [/container/envs/get [find where list="sota-vpn-env" and key="SOTA_LAN_CIDR"] value]')
             assert subnet==("192.0.2.0/24" if case=="full" else "192.0.2.10/32"), subnet
             call("/system/script/run sota-start")

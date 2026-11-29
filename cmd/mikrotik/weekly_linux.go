@@ -49,7 +49,7 @@ func weeklyExport() error {
 	}
 	status, err := os.ReadFile(stateDir + "/status")
 	if err != nil || strings.TrimSpace(string(status)) != "connected" {
-		return errors.New("no connected VPN engine")
+		return os.WriteFile(weeklyPrefix+"release", []byte("idle"), 0600)
 	}
 	data, err := os.ReadFile(stateDir + "/running-core")
 	if err != nil {
@@ -100,7 +100,7 @@ func verifyWeekly(slot string) error {
 	if slot != "a" && slot != "b" {
 		return errors.New("invalid fallback slot")
 	}
-	descriptor, err := os.ReadFile(weeklyPrefix + "release")
+	descriptor, err := os.ReadFile(weeklyPrefix + "expected")
 	if err != nil {
 		return err
 	}
@@ -109,10 +109,10 @@ func verifyWeekly(slot string) error {
 		return errors.New("invalid RAM snapshot")
 	}
 	digest, err := coreupdate.HashFile("/fallback/sota-weekly-" + slot)
-	if err != nil {
-		return err
-	}
-	if digest != hash {
+	if err != nil || digest != hash {
+		if writeErr := os.WriteFile(weeklyPrefix+"verified", []byte("invalid"), 0600); writeErr != nil {
+			return writeErr
+		}
 		return errors.New("fallback checksum mismatch")
 	}
 	return os.WriteFile(weeklyPrefix+"verified", descriptor, 0600)

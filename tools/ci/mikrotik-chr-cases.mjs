@@ -28,7 +28,8 @@ try {
     if(process.argv.length>2 && !process.argv.slice(2).includes(job.name)) continue;
     await page.reload();
     process.stderr.write("Exporting " + job.name + "\n");
-    const values = {imageSource:config.imageSource || "file",key:config.key,server:String(config.server),hwid:config.hwid,clients:"192.0.2.10/32",
+    const fixture=process.env.SOTA_CHR_FIXTURE==="1";
+    const values = {fallback:fixture && job.name==="full" ? "ci-fallback" : "",imageSource:config.imageSource || "file",key:config.key,server:String(config.server),hwid:config.hwid,clients:"192.0.2.10/32",
       dns:"10.0.2.3",mode:job.mode,protocol:job.protocol||"auto",include:job.name==="combined"?"1.1.1.1/32\n*.example.com":"",
       exclude:job.name==="combined"?"www.example.com":""};
     await page.evaluate(values=>{
@@ -37,7 +38,6 @@ try {
         element.value=value; element.dispatchEvent(new Event("input",{bubbles:true}));
       }
     },values);
-    const fixture=process.env.SOTA_CHR_FIXTURE==="1";
     const presets=fixture && job.mode==="list" ? ["chatgpt-domains","telegram"] : job.services;
     if (job.mode!=="interface") await page.locator("#autoClients").setChecked(job.name==="full");
     await page.locator("#boot").setChecked(fixture ? false : job.boot);
