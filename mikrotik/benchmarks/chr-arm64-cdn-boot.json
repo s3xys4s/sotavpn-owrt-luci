@@ -1,0 +1,43 @@
+{
+  "date": "2026-11-29",
+  "platform": "RouterOS CHR 7.24.6 ARM64 (Free license)",
+  "image_tar_sha256": "aa0c48ec321e667fde10447899818e26890163542c5c539bc600eaf44736fed9",
+  "official_arm64_package_bytes": 47897796,
+  "retained_engine_bytes": 54132920,
+  "probe": "LAN client DNS, HTTPS and UDP/STUN, with the same VPN exit IP for TCP and UDP and a distinct direct WAN IP",
+  "after_image_replacement": {
+    "engine": "RAM 1.9.2+2228 kittencore/0.10.12 sing-box/v1.14.4-catconnect.10 (54132920 bytes)",
+    "startup_and_probe_seconds": 531.4,
+    "observed_seconds": 576.4,
+    "sectors": 40,
+    "disk_bytes": 20480,
+    "disk_operations": 3
+  },
+  "repeat_without_reinstall": {
+    "engine": "RAM 1.9.2+2228 kittencore/0.10.12 sing-box/v1.14.4-catconnect.10 (54132920 bytes)",
+    "startup_and_probe_seconds": 633.8,
+    "observed_seconds": 678.8,
+    "sectors": 0,
+    "disk_bytes": 0,
+    "disk_operations": 0
+  },
+  "repeat_qemu_samples": [
+    {
+      "elapsed": 47.5,
+      "boundary": [
+        274832,
+        718135296,
+        4827
+      ]
+    },
+    {
+      "elapsed": 726.3,
+      "boundary": [
+        274832,
+        718135296,
+        4827
+      ]
+    }
+  ],
+  "counter_scope": "RouterOS since-boot sectors and QEMU system-disk write bytes and operations. Counters cover the entire guest. They do not identify the writer."
+}
