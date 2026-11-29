@@ -41,7 +41,7 @@ def exercise(archive):
         run_download(case, "check")
         run_download(case, "install")
         try:
-            assert call(':put [:len [/file/find where name="sota-routeros-arm64.tar"]]') == ("0" if case=="full" else "1")
+            wait(lambda: call(':put [:len [/file/find where name="sota-routeros-arm64.tar"]]') == ("0" if case=="full" else "1"),30)
             # A saved installer contains its key. A user file with a similar name must survive.
             upload(CASES/case/"sota-install.rsc", "sota-install.rsc")
             if case=="full": call('/file/add name=sota-stop.rsc type=file contents="user script"')
@@ -53,8 +53,26 @@ def exercise(archive):
             wait(lambda: call(":put [/container/get " + BOX + " running]") == "true", 120)
             assert call(':put [:len [/ip/firewall/address-list/find where list="sota-paused"]]') == "1"
             assert "Container running:" in call("/system/script/run sota-status")
+            if case == "combined":
+                # The catalog process is already running. A nonempty server ID
+                # exercises routing recovery without starting a provider session.
+                server = '[/container/envs/find where list="sota-vpn-env" and key="SOTA_SERVER_ID"]'
+                autostart = '[/container/envs/find where list="sota-vpn-env" and key="SOTA_AUTOSTART"]'
+                scheduler = ':global sotaCfgManual; :set sotaCfgManual; :local boot [:parse [/system/scheduler/get [find where name="sota-on-boot"] on-event]]; $boot'
+                assert call(':put [/file/get [find where name="sota-work/manual-mode"] contents]') == "start"
+                call('/container/envs/set ' + server + ' value="13"')
+                call(scheduler)
+                assert call(':put [:len [/ip/firewall/address-list/find where list="sota-paused"]]') == "0"
+                call('/container/envs/set ' + server + ' value=""')
             call("/system/script/run sota-stop")
             wait(lambda: call(":put [/container/get " + BOX + " stopped]") == "true", 90)
+            if case == "combined":
+                assert call(':put [/file/get [find where name="sota-work/manual-mode"] contents]') == "stop"
+                call('/container/envs/set ' + autostart + ' value="1"')
+                call(scheduler)
+                assert call(":put [/container/get " + BOX + " stopped]") == "true"
+                assert call(':put [:len [/ip/firewall/address-list/find where list="sota-paused"]]') == "1"
+                call('/container/envs/set ' + autostart + ' value="0"')
             # Deliberately arm the installed mangle policy with the fixture container
             # stopped. Counters measure router classification without contacting Sota.
             call('/ip/firewall/address-list/remove [find where list="sota-paused" and dynamic=yes]')
@@ -72,7 +90,7 @@ def exercise(archive):
         finally:
             assert "Sota removed" in call("/system/script/run sota-remove",timeout=120)
         empty()
-        assert call(':put [:len [/file/find where name="sota-install.rsc"]]') == "0"
+        wait(lambda: call(':put [:len [/file/find where name="sota-install.rsc"]]') == "0",30)
         assert call(':put [/file/get [find where name="sota-stop.rsc"] contents]') == "user script"
         assert call(':put [/file/get [find where name="keep.txt"] contents]') == "baseline"
         print("PASS factory CHR:",case,"install, start/stop, routing, full uninstall",flush=True)

@@ -290,14 +290,26 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const startProcess = ':if ([/container/get $c stopped]) do={ /container/start $c }';
   const stopProcess = ':if ([/container/get $c running]) do={ /container/stop $c }';
   const manual = ':global sotaCfgManual true';
+  const modeFile = ram+"/manual-mode";
+  const findMode = `[/file/find where name="${modeFile}"]`;
+  function rememberMode(value) {
+    return [manual,
+      fail(found("/disk",`slot="${ram}" and type="tmpfs" and ${tag}`)+" != 1","Sota RAM disk unavailable"),
+      fail(found("/file",`name="${ram}" and type="disk"`)+" != 1","Sota RAM disk is not mounted"),
+      `:local modeId ${findMode}; :if ([:len $modeId]=0) do={ /file/add name="${modeFile}" type=file contents="${value}" } else={ :if ([/file/get $modeId contents] != "${value}") do={ /file/set $modeId contents="${value}" } }`];
+  }
   const serverEnv = '[/container/envs/get [find where list="'+env+'" and key="SOTA_SERVER_ID"] value]';
   const noServer = '[:len [:tostr '+serverEnv+']] = 0';
   const bootScript = [
     ':global sotaCfgManual', ':if ($sotaCfgManual=true) do={ :return }', getContainer,
     `:local setting [/container/envs/find where list="${env}" and key="SOTA_AUTOSTART"]`,
     ':if ([:len $setting]!=1) do={ :return }',
-    `:if ([/container/envs/get $setting value]="0") do={ ${stopState}; :return }`,
-    `:if (${noServer}) do={ ${stopState} }`,
+    ':local shouldRun [/container/envs/get $setting value]',
+    // RouterOS can rerun startup after restarting its services while the container
+    // and its RAM disk are still alive. A real reboot clears the RAM override.
+    `:local modeId ${findMode}; :if ([:len $modeId]=1) do={ :local value [/file/get $modeId contents]; :if ($value="start") do={ :set shouldRun "1" }; :if ($value="stop") do={ :set shouldRun "0" } } else={ :if ([/container/get $c running]) do={ :set shouldRun "1" } }`,
+    `:if ($shouldRun="0") do={ ${stopState}; :return }`,
+    `:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,
     ':for attempt from=1 to=60 do={ :if ($sotaCfgManual=true) do={ :return }; :if ([/container/get $c running]) do={ :return }; :if ([/container/get $c stopped]) do={ :do { /container/start $c } on-error={} }; :delay 1s }'
   ].join("; ");
   const attach = (menu, args, selector) => {
@@ -388,8 +400,8 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     return blocks.join("");
   }
   const commands = {check:block(preflight),
-    start:block([ownership,manual,getContainer,`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,startProcess]),
-    stop:block([ownership,manual,getContainer,stopState,stopProcess]),
+    start:block([ownership,...rememberMode("start"),getContainer,`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,startProcess]),
+    stop:block([ownership,...rememberMode("stop"),getContainer,stopState,stopProcess]),
     status:block([ownership,getContainer,':put ("Container running: " . [/container/get $c running])',
       `:put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0))`,
       ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota-ctl details" no-sh }']),
