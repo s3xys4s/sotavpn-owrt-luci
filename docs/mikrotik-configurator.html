@@ -59,7 +59,7 @@ a{color:var(--green)}
 <div class="work"><section class="panel" aria-labelledby="outputHeading"><div class="work-head"><h2 id="outputHeading" data-en="RouterOS commands">Команды RouterOS</h2><div class="tabs" aria-label="RouterOS">
 <button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="servers" data-en="Server IDs">Серверы</button><button data-tab="reconfigure" data-en="Settings">Перенастройка</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
 <div class="terminal"><div class="bar"><span class="dot"></span><span id="filename"></span></div><pre id="preview" tabindex="0"></pre></div>
-<div class="result-info"><div class="actions"><button id="copy" class="primary" data-en="Copy">Копировать</button><button id="download" data-en="Download .rsc">Скачать .rsc</button></div><p id="instruction" class="hint"></p><p class="feedback" id="feedback" role="status"></p></div></section>
+<div class="result-info"><label id="legacyCleanupBox" class="tick tight" hidden><input type="checkbox" id="legacyCleanup"><span data-en="Also delete the old installation’s sota-image-layers directory">Удалить также каталог старой установки sota-image-layers</span></label><div class="actions"><button id="copy" class="primary" data-en="Copy">Копировать</button><button id="download" data-en="Download .rsc">Скачать .rsc</button></div><p id="instruction" class="hint"></p><p class="feedback" id="feedback" role="status"></p></div></section>
 <details class="panel guide" open><summary data-en="Installing on your router">Как установить на роутер</summary><ol>
 <li data-en="Use ARM64 RouterOS 7.24.x or newer in the 7.x series with the matching Container package. Enable container and scheduler in device-mode.">Нужна RouterOS 7.24.x или новее в ветке 7.x на ARM64 с пакетом Container той же версии. Разрешите container и scheduler в device-mode.</li>
 <li data-en="Choose a Docker Hub image or upload a local ARM64 .tar to WinBox Files. Check your LAN and WAN interface names.">Выберите образ Docker Hub или загрузите локальный .tar для ARM64 в WinBox Files. Сверьте имена интерфейсов LAN и WAN.</li>
@@ -340,8 +340,10 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     ':put "Sota installed"'
   ];
   const ownLayers = ':local ownLayers ([/system/script/get '+marker+' source] = ":return true")';
+  const legacyLayers = "sota-image-layers";
   const layerGuard = fail('$ownLayers && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+layers+'" or layer-dir="'+layers+'")]] > 0)', "Another container uses the Sota layers; move it before uninstalling");
-  const remove = [ownership,ownLayers,layerGuard,manual,`/system/scheduler/remove ${owned}`,
+  const remove = [ownership,ownLayers,layerGuard,
+    ...(input.legacyCleanup ? [fail('(!$ownLayers) && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+legacyLayers+'" or layer-dir="'+legacyLayers+'")]] > 0)', "Another container uses the legacy layer directory")] : []),manual,`/system/scheduler/remove ${owned}`,
     `/ip/firewall/mangle/remove ${owned}`, startState,
     getContainer,
     `:if ([:len $c]>0) do={ ${stopProcess}; :for n from=1 to=60 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }; /container/remove $c; :for n from=1 to=60 do={ :if ([:len [/container/find where name="sota-vpn"]]=0) do={ :break }; :delay 1s }; :if ([:len [/container/find where name="sota-vpn"]]>0) do={ :error "Container removal still in progress" } }`,
@@ -350,6 +352,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     `/container/envs/remove [find where list="${env}"]`,
     `/disk/remove [find where slot="${ram}" and ${tag}]`,
     `:if ($ownLayers) do={ /file/remove [find where name="${layers}"]; :if ([:len [/file/find where name="${layers}"]]>0) do={ :error "Layer directory still present; retry Uninstall" } }`,
+    ...(input.legacyCleanup ? [`:if (!$ownLayers) do={ /file/remove [find where name="${legacyLayers}"]; :if ([:len [/file/find where name="${legacyLayers}"]]>0) do={ :error "Legacy layer directory still present" } }`] : []),
     ":set sotaCfgManual", `/system/script/remove ${marker}`, ':put "Sota removed"'];
 
   function installScript() {
@@ -434,7 +437,7 @@ function initConfigurator() {
   const values = () => {
     const v=Object.fromEntries(fields.map(id=>[id,$(id).value.trim()]));
     for(const side of ["include","exclude"]) v[side]=[v[side],...Array.from(selected[side],id=>catalog.get(id))].join("\n");
-    return {...v,boot:$("boot").checked,consume:$("consume").checked};
+    return {...v,boot:$("boot").checked,consume:$("consume").checked,legacyCleanup:$("legacyCleanup").checked};
   };
   renderLists();
   function preview() {
@@ -442,6 +445,7 @@ function initConfigurator() {
       btn.disabled=!outputs[btn.dataset.tab];
       btn.setAttribute("aria-pressed",String(active===btn.dataset.tab));
     }
+    $("legacyCleanupBox").hidden=active!=="remove";
     const script=outputs[active]||"";
     $("filename").textContent="sota-"+active+".rsc";
     const large=active==="install" && script.length>48000;
@@ -490,6 +494,7 @@ function initConfigurator() {
     if (active==="reconfigure") $("reconfigureExamples").open=true;
     preview();
   };
+  $("legacyCleanup").onchange=()=>update(generated,false);
   $("language").onclick=()=>{
     lang=lang==="ru"?"en":"ru";
     document.documentElement.lang=lang;

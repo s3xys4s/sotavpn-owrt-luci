@@ -174,13 +174,33 @@ jobs:
             "${guest[@]}" /usr/bin/python3 mikrotik/test_clean_install.py receive full combined
           "${guest[@]}" /usr/bin/python3 mikrotik/test_chr_fixture.py dist/sota-routeros-arm64.tar
 
-  dockerhub:
-    name: Publish MikroTik image to Docker Hub
-    needs: [mikrotik, chr]
+  registry:
+    name: Check Docker Hub publication settings
     if: >-
       github.repository == 's3xys4s/sotavpn-router' &&
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
+    runs-on: ubuntu-24.04
+    outputs:
+      enabled: ${{ steps.settings.outputs.enabled }}
+    steps:
+      - id: settings
+        env:
+          HAS_TOKEN: ${{ secrets.DOCKERHUB_TOKEN != '' }}
+          HAS_USER: ${{ vars.DOCKERHUB_USERNAME != '' }}
+        run: |
+          if [[ "$HAS_TOKEN" == true && "$HAS_USER" == true ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Docker Hub publication pending dedicated account credentials. The verified OCI archive is published in tagged GitHub Releases."
+            echo "Docker Hub push skipped. Configure DOCKERHUB_USERNAME and DOCKERHUB_TOKEN to enable it." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  dockerhub:
+    name: Publish MikroTik image to Docker Hub
+    needs: [mikrotik, chr, registry]
+    if: needs.registry.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:

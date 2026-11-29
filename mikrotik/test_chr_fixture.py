@@ -22,6 +22,10 @@ def main(archive):
     counter = ':put [/ip/firewall/mangle/get [find where chain="sota-policy" and action=mark-routing] packets]'
     for case in ("full", "combined"):
         empty()
+        call('/file/add name=sota-vpn-layers type=directory')
+        run_download(case, "check", success=False)
+        assert call(':put [:len [/system/script/find where name="sota-install-owner"]]') == "0"
+        call('/file/remove [find where name="sota-vpn-layers"]')
         run_download(case, "check")
         run_download(case, "install")
         try:

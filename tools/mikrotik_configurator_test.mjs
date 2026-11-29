@@ -131,6 +131,8 @@ try {
   const uninstall=await run(byId("preview")+".textContent");
   assert.ok(uninstall.includes('/file/remove [find where name="sota-vpn-layers"]'));
   assert.ok(!uninstall.includes("sota-routeros-arm64.tar") && uninstall.includes("sota-install-owner"));
+  await click("#legacyCleanup");
+  assert.ok((await run(byId("preview")+".textContent")).includes('/file/remove [find where name="sota-image-layers"]'));
   await run("for(const id of ['youtube-domains','chatgpt-cidr4']){let el=document.getElementById('preset');el.value=id;el.dispatchEvent(new Event('change'))}");
   await run("let bypass=document.getElementById('bypassPreset');bypass.value='sota-ru';bypass.dispatchEvent(new Event('change'))");
   await run(byId("settings")+".requestSubmit()");

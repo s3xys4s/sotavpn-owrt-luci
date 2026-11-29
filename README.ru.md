@@ -125,7 +125,7 @@ ls "build/candidate-filogic-$version"
 
 ## Релизы на GitHub
 
-Workflow **Router builds** параллельно собирает OpenWrt и ARM64-образ для MikroTik. Для публикации в Docker Hub задайте переменную Actions `DOCKERHUB_USERNAME` и секрет `DOCKERHUB_TOKEN` отдельного Docker ID с доступом к репозиторию образа. Основная ветка публикует `latest` и `sha-<коммит>`, релиз также получает соответствующий допустимый Docker-тег. В GitHub Release входят установочный ZIP для MikroTik, SDK с исходниками и OCI-архив.
+Workflow **Router builds** параллельно собирает OpenWrt и ARM64-образ для MikroTik. CI загружает заводской ARM64 CHR, устанавливает два сценария из браузера, проверяет маршрутизацию пакетами и удаляет обе установки. По тегу OCI и оба комплекта OpenWrt публикуются в GitHub Releases. Пока учётные данные Docker Hub не настроены, соответствующий шаг пропускается с пояснением. Для публикации в Docker Hub задайте переменную Actions `DOCKERHUB_USERNAME` и секрет `DOCKERHUB_TOKEN` отдельного Docker ID с доступом к репозиторию образа. Основная ветка публикует `latest` и `sha-<коммит>`, релиз также получает соответствующий допустимый Docker-тег. В GitHub Release входят установочный ZIP для MikroTik, SDK с исходниками и OCI-архив.
 
 Поставьте Git-тег на коммит, который хотите выпустить, в любой ветке. Команды ниже помечают текущий коммит.
 

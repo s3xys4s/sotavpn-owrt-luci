@@ -125,7 +125,7 @@ For an already prepared AArch64 SDK, pass its absolute path to `tools/build_open
 
 ## GitHub releases
 
-**Router builds** builds the MikroTik ARM64 OCI archive alongside the OpenWrt packages. Branches and pull requests produce downloadable artifacts. Publishing uses a separate Docker ID with collaborator access to the image repository. Configure the Actions variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` for that ID. The default branch publishes `latest` and `sha-<commit>`. Release tags publish the matching Docker tag when valid and a commit tag. GitHub Releases include the MikroTik install ZIP, source SDK and OCI archive.
+**Router builds** builds the MikroTik ARM64 OCI archive alongside the OpenWrt packages. Branches and pull requests produce downloadable artifacts. CI boots a factory ARM64 CHR, installs two browser-generated configurations, checks packet classification and uninstalls both. Tagged releases publish the verified MikroTik OCI and both OpenWrt builds even while the separate Docker Hub account is being set up. The workflow reports a skipped registry push until both credentials are configured. Publishing uses a separate Docker ID with collaborator access to the image repository. Configure the Actions variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` for that ID. The default branch publishes `latest` and `sha-<commit>`. Release tags publish the matching Docker tag when valid and a commit tag. GitHub Releases include the MikroTik install ZIP, source SDK and OCI archive.
 
 Push a Git tag on the commit you want to release, from any branch. The example below tags the current commit.
 

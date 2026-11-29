@@ -36,7 +36,7 @@ For MikroTik management, keep the server catalog read-only and preserve the curr
 
 ## CI and publishing
 
-The `Router builds` workflow runs OpenWrt and the native ARM64 MikroTik build in parallel. Keep `s3xys4s/sotavpn-routeros:latest` editable in the offline generator and test both registry and file imports. Use `make package` for an engine-free OCI and verify cold starts with `make test-core-boot`. Docker Hub credentials belong only to the publishing job. Set `DOCKERHUB_USERNAME` as a repository variable and `DOCKERHUB_TOKEN` as an encrypted Actions secret. Use the dedicated collaborator identity. Never include registry credentials in the OCI, ZIP or RouterOS scripts.
+The `Router builds` workflow runs OpenWrt and the native ARM64 MikroTik build in parallel. Keep `s3xys4s/sotavpn-routeros:latest` editable in the offline generator and test both registry and file imports. Use `make package` for an engine-free OCI and verify cold starts with `make test-core-boot`. Docker Hub credentials belong only to the publishing job. The registry settings check sees only presence booleans. If credentials are missing, report the skipped Docker Hub push separately from the GitHub Release assets. The subscription-free factory test runs on QEMU TCG in CI; use the independent LAN probes in `mikrotik/test_clean_install.py` to verify real VPN egress in the dedicated lab. Set `DOCKERHUB_USERNAME` as a repository variable and `DOCKERHUB_TOKEN` as an encrypted Actions secret. Use the dedicated collaborator identity. Never include registry credentials in the OCI, ZIP or RouterOS scripts.
 
 ## State and repository hygiene
 
