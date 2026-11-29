@@ -17,8 +17,10 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"sota-gateway/internal/core"
+	"sota-gateway/internal/deviceid"
 	"sota-gateway/internal/profile"
 	"sota-gateway/internal/provider"
 )
@@ -33,8 +35,30 @@ type config struct {
 	fixture  json.RawMessage
 }
 
+func routerHWID() (string, error) {
+	if override := os.Getenv("SOTA_HWID"); override != "" {
+		if b, err := hex.DecodeString(override); err != nil || len(b) != 32 {
+			return "", errors.New("invalid SOTA_HWID")
+		}
+		return override, nil
+	}
+	if machine := os.Getenv("SOTA_MACHINE_ID"); machine != "" {
+		return deviceid.MachineID(machine)
+	}
+	return "", errors.New("set SOTA_MACHINE_ID to the router's stable identifier or supply an existing SOTA_HWID")
+}
+
+func subscription() (provider.Client, error) {
+	hwid, err := routerHWID()
+	client := provider.Client{Origin: provider.Origin, Key: os.Getenv("SOTA_ACCESS_KEY"), HWID: hwid}
+	if client.Key == "" {
+		return client, errors.New("SOTA_ACCESS_KEY required for the server list and subscription")
+	}
+	return client, err
+}
+
 func environment() (config, error) {
-	c := config{client: provider.Client{Origin: provider.Origin, Key: os.Getenv("SOTA_ACCESS_KEY"), HWID: os.Getenv("SOTA_HWID")}, protocol: os.Getenv("SOTA_PROTOCOL")}
+	c := config{server: -1, protocol: os.Getenv("SOTA_PROTOCOL")}
 	if c.protocol == "" {
 		c.protocol = profile.Auto
 	}
@@ -42,18 +66,20 @@ func environment() (config, error) {
 		return c, errors.New("unsupported SOTA_PROTOCOL")
 	}
 	if data := os.Getenv("SOTA_PROFILE_JSON"); data != "" {
-		if c.client.Key != "" {
+		if os.Getenv("SOTA_ACCESS_KEY") != "" {
 			return c, errors.New("choose a subscription or a fixture profile")
 		}
 		p, err := provider.TunnelProfile([]byte(data), c.protocol)
 		c.fixture = p
 		return c, err
 	}
-	hw, err := hex.DecodeString(c.client.HWID)
-	if err != nil || len(hw) != 32 || c.client.Key == "" {
-		return c, errors.New("SOTA_ACCESS_KEY and a stable 64-hex SOTA_HWID required")
+	var err error
+	c.client, err = subscription()
+	raw := os.Getenv("SOTA_SERVER_ID")
+	if err != nil || raw == "" {
+		return c, err
 	}
-	c.server, err = strconv.ParseInt(os.Getenv("SOTA_SERVER_ID"), 10, 64)
+	c.server, err = strconv.ParseInt(raw, 10, 64)
 	if err != nil || c.server < 0 {
 		return c, errors.New("invalid SOTA_SERVER_ID")
 	}
@@ -231,6 +257,12 @@ func run(ctx context.Context) error {
 	if err = os.MkdirAll(stateDir, 0700); err != nil {
 		return err
 	}
+	if c.server < 0 && len(c.fixture) == 0 {
+		writeState("status", "waiting-for-server")
+		writeState("core-status", "waiting-for-server")
+		<-ctx.Done()
+		return nil
+	}
 	if err = network(); err != nil {
 		return err
 	}
@@ -261,18 +293,72 @@ func run(ctx context.Context) error {
 	}
 	return nil
 }
-func main() {
-	if len(os.Args) == 2 && (os.Args[1] == "status" || os.Args[1] == "core-status") {
-		b, e := os.ReadFile(stateDir + "/" + os.Args[1])
-		if e != nil {
-			os.Exit(1)
+func command(ctx context.Context, args []string) error {
+	if len(args) == 0 {
+		if filepath.Base(os.Args[0]) == "sota-ctl" {
+			return errors.New("specify a management command")
 		}
-		fmt.Print(string(b))
-		return
+		return run(ctx)
 	}
+	if len(args) != 1 {
+		return errors.New("usage: /sota [status|core-status|hwid|servers]")
+	}
+	switch args[0] {
+	case "details":
+		for _, name := range []string{"status", "core-status"} {
+			b, err := os.ReadFile(stateDir + "/" + name)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+			fmt.Printf("%s: %s\n", name, strings.TrimSpace(string(b)))
+		}
+		if id, err := routerHWID(); err == nil {
+			fmt.Println("HWID:", id)
+		}
+		return nil
+	case "status", "core-status":
+		b, err := os.ReadFile(stateDir + "/" + args[0])
+		if err == nil {
+			fmt.Print(string(b))
+		}
+		return err
+	case "hwid":
+		id, err := routerHWID()
+		if err == nil {
+			fmt.Println(id)
+		}
+		return err
+	case "servers":
+		client, err := subscription()
+		if err != nil {
+			return err
+		}
+		rows, err := client.Locations(ctx)
+		if err != nil {
+			return err
+		}
+		clean := func(s string) string {
+			return strings.Map(func(r rune) rune {
+				if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
+					return -1
+				}
+				return r
+			}, s)
+		}
+		fmt.Println("ID\tCOUNTRY\tNAME")
+		for _, row := range rows {
+			fmt.Printf("%d\t%s\t%s\n", row.ID, clean(row.Country), clean(row.Name))
+		}
+		return nil
+	default:
+		return errors.New("unknown /sota command")
+	}
+}
+
+func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx); err != nil {
+	if err := command(ctx, os.Args[1:]); err != nil {
 		log.Fatal(err)
 	}
 }

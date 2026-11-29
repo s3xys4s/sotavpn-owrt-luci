@@ -42,7 +42,8 @@ def build():
                 if str(parent)!=".": dirs.setdefault(str(parent),0o755)
         layout = tmp/"image"
         (layout/"blobs/sha256").mkdir(parents=True)
-        desc = manifest(layout,[layer(layout,files,dirs)],{"Entrypoint":["/sota"],"Env":["PATH=/usr/sbin:/usr/bin:/sbin:/bin"]},arch=arch)
+        runtime = layer(layout, files, dirs, {"sota-ctl": "sota"})
+        desc = manifest(layout,[runtime],{"Entrypoint":["/sota"],"Env":["PATH=/usr/sbin:/usr/bin:/sbin:/bin"]},arch=arch)
         desc["annotations"]={"org.opencontainers.image.ref.name":"sota-gateway:routeros-"+arch}
         (layout/"index.json").write_bytes(encoded({"schemaVersion":2,"manifests":[desc]}))
         (layout/"oci-layout").write_bytes(encoded({"imageLayoutVersion":"1.0.0"}))

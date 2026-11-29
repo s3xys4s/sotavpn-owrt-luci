@@ -6,7 +6,20 @@ The SDK builds an OCI image containing an env-configured Go supervisor. A local 
 
 ## Install with WinBox
 
-Save the [offline configurator](../docs/mikrotik-configurator.html) and open the HTML file in a browser. Under **Router and image**, keep `s3xys4s/sotavpn-routeros:latest` or enter another Docker Hub `namespace/image:tag`. The Check script verifies that RouterOS uses Docker Hub. For offline image import, select the local archive option and upload `sota-routeros-arm64.tar` to Files. Enter the subscription key, numeric Sota server ID and client IPv4 address or subnet. Check the LAN and WAN interfaces. Generate the commands, then run Check and Install in New Terminal or download the individual `.rsc` files. Reopen the page to get the service controls without entering the key.
+Save the [offline configurator](../docs/mikrotik-configurator.html) and open the HTML file in a browser. Under **Router and image**, keep `s3xys4s/sotavpn-routeros:latest` or enter another Docker Hub `namespace/image:tag`. The Check script verifies that RouterOS uses Docker Hub. For offline image import, select the local archive option and upload `sota-routeros-arm64.tar` to Files. Enter the subscription key and client IPv4 address or subnet. Supply a numeric Sota server ID if you already know it. Check the LAN and WAN interfaces. Generate the commands, then run Check and Install in New Terminal or download the individual `.rsc` files. Reopen the page to get the service controls without entering the key.
+
+### Find server IDs and edit settings
+
+With the configurator you can install with an empty Server ID. Start the container to enter catalog-only mode. LAN uses ordinary WAN and the VPN engine stays unloaded. In WinBox **New Terminal**, paste **Server IDs** or import the file from the installer ZIP:
+
+```routeros
+/import file-name=sota-servers.rsc
+/import file-name=sota-reconfigure.rsc
+```
+
+The first script prints the live subscription catalog with ID, country and name. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`) and boot setting (`0` or `1`). Enter keeps each value. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**. The subscription key is edited there.
+
+New installations pass the RouterBOARD serial number or CHR system ID as the Linux machine-id input to the same SHA-256 routine as OpenWrt. **Status** shows the effective HWID. An explicit `SOTA_HWID` preserves the identity of a previously registered device. Opening the configurator or changing servers has no effect on this ID.
 
 The generator targets one installation on ARM64 RouterOS 7.24.x or newer in the 7.x series, with the Container package and container and scheduler device modes enabled. Domain routing requires clients to query this router. Static FWD entries use the router's current resolver, including configured DoH. Direct exceptions take priority. Domains sharing an IP can share a route. Use fresh DNS queries and new connections to check changes. IPv6 follows existing router policy. Review custom firewalls, VRFs and L3 hardware offload for compatibility. The downloaded Install script contains the key. Delete it from Files after importing. After an interrupted installation, run Uninstall before retrying. Immutable image layers remain in `sota-image-layers`.
 
@@ -16,7 +29,7 @@ The factory-image CHR regression installs the browser downloads, checks each of 
 
 ## Download the engine into RAM
 
-On each container start the supervisor downloads the official Linux package for its CPU into an executable tmpfs at `/run/sota-core`. It extracts only `kittend`, deletes the package, verifies the executable and checks its IPC handshake before connecting. The same process reuses this executable on VPN reconnects. A CDN failure triggers retries. The Stop script restores ordinary WAN.
+On each container start with a selected server or fixture profile the supervisor downloads the official Linux package for its CPU into an executable tmpfs at `/run/sota-core`. It extracts only `kittend`, deletes the package, verifies the executable and checks its IPC handshake before connecting. The same process reuses this executable on VPN reconnects. A CDN failure triggers retries. The Stop script restores ordinary WAN.
 
 The generator sets `tmpfs=/run/sota-core:256M:0700` and `logging=no`. The tmpfs limit is 256 MiB. For ARM64 release `1.9.2+2228`, the download was 47,897,796 bytes and the single executable retained in tmpfs was 54,132,920 bytes. Allow additional memory for processes and network buffers. Disk-backed swap can page tmpfs data to storage. With Docker use `--read-only --tmpfs /run/sota-core:rw,exec,nosuid,nodev,size=256m --shm-size=16m --log-driver=none` alongside your TUN and networking options. Use the generator’s Status script or run `/sota core-status` in the container to see the release or retry reason.
 
@@ -56,6 +69,6 @@ RouterOS keeps the image layers in `sota-sdk-layers`. The container's writable l
 
 Run `sudo make measure-writes` with the lab VPN active to compare the RouterOS sector counter with QEMU writes to the system disk. The SDK reuses its SSH transport for up to ten idle minutes. A separate observer stays connected for the whole measurement to avoid recording a login at each sample boundary. The benchmark exercises 12 MiB of HTTPS traffic, repeated commands, real mode changes and five minutes of idle time. Supplying the same `SOTA_ENV_FILE` also measures a no-change deploy. The command fails if either counter source reports a write in any measured interval. All seven intervals recorded zero write operations on CHR 7.24.6. [Recorded disk counters](benchmarks/chr-arm64-runtime.json)
 
-`SOTA_HWID` can be supplied as a 64-character hex ID; the lab generates a stable ID if omitted. `SOTA_PROTOCOL` accepts `auto`, `vless` and `hysteria2`. To use a controlled encrypted test endpoint, supply `SOTA_PROFILE_JSON` in place of subscription credentials. `SOTA_DEBUG=1` enables RouterOS container output on deploy. The default is `logging=no`.
+`SOTA_HWID` can be supplied as a 64-character hex ID; new labs use the CHR system ID and existing labs keep their saved identity. `SOTA_PROTOCOL` accepts `auto`, `vless` and `hysteria2`. To use a controlled encrypted test endpoint, supply `SOTA_PROFILE_JSON` in place of subscription credentials. `SOTA_DEBUG=1` enables RouterOS container output on deploy. The default is `logging=no`.
 
 The regression requires a real, distinguishable VPN exit: it compares client HTTPS and UDP/STUN, exercises DNS, checks independent outage probes, and reboots CHR with Start and Stop selected. An optional `SOTA_EXPECT_EGRESS` narrows the acceptable VPN IP range. The test leaves the VPN active. The lab tests IPv4 and ordinary forwarded client DNS. Domain lists and production RouterOS IPv6 policy are separate from this prototype.

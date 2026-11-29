@@ -29,7 +29,7 @@ def blob(root, media, data):
     return {"mediaType": "application/vnd.oci.image." + media, "size": len(data), "digest": "sha256:" + digest}
 
 
-def layer(root, files, directories):
+def layer(root, files, directories, symlinks=None):
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         for name, mode in sorted(directories.items()):
@@ -40,6 +40,10 @@ def layer(root, files, directories):
             item = tarfile.TarInfo(name)
             item.mode, item.size = mode, len(data)
             tar.addfile(item, io.BytesIO(data))
+        for name, target in sorted((symlinks or {}).items()):
+            item = tarfile.TarInfo(name)
+            item.type, item.linkname, item.mode = tarfile.SYMTYPE, target, 0o777
+            tar.addfile(item)
     raw = stream.getvalue()
     return blob(root, "layer.v1.tar+gzip", gzip.compress(raw, compresslevel=6, mtime=0)), "sha256:" + sha(raw)
 

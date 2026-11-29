@@ -23,6 +23,7 @@ header{background:#163c34;color:#f3f8f4}header .wrap{height:64px;display:flex;al
 <div class="grid"><label class="wide"><span data-en="Subscription key">Ключ подписки</span><input id="key" type="password" spellcheck="false" maxlength="256" autocomplete="off"></label>
 <label><span data-en="Server ID">ID сервера</span><input id="server" inputmode="numeric" placeholder="ID" maxlength="19"></label>
 <label><span data-en="Transport">Транспорт</span><select id="protocol"><option value="auto" data-en="Automatic">Авто</option><option value="vless">VLESS</option><option value="hysteria2">Hysteria2</option></select></label>
+<p class="wide hint" data-en="Leave the ID empty to install first and list the available servers. LAN traffic will use the normal WAN until you select a server.">Можно оставить ID пустым. После установки скрипт «Серверы» покажет доступные ID. До выбора сервера трафик клиентов пойдёт через обычный WAN.</p>
 <label class="wide tick"><input id="boot" type="checkbox" checked><span data-en="Start VPN when the router boots">Запускать VPN при загрузке роутера</span></label></div></section>
 <section class="part"><h2 data-en="Routing">Маршрутизация</h2><div class="grid">
 <label class="wide"><span data-en="Client IPv4 address or subnet">IPv4-адрес или подсеть клиентов</span><input id="clients" value="192.168.88.0/24" spellcheck="false"></label>
@@ -39,17 +40,74 @@ header{background:#163c34;color:#f3f8f4}header .wrap{height:64px;display:flex;al
 <label class="wide"><span data-en="Image source">Источник образа</span><select id="imageSource"><option value="hub">Docker Hub</option><option value="file" data-en="Local .tar in WinBox Files">Локальный .tar в WinBox Files</option></select></label>
 <label class="wide" id="repositoryBox"><span data-en="Docker Hub repository and tag">Репозиторий и тег Docker Hub</span><input id="repository" value="s3xys4s/sotavpn-routeros:latest" maxlength="256" spellcheck="false"></label>
 <label class="wide" id="archiveBox" hidden><span data-en="ARM64 image path in WinBox Files">Путь к образу ARM64 в WinBox → Files</span><input id="image" value="sota-routeros-arm64.tar"></label>
-<label class="wide"><span>HWID</span><input id="hwid" maxlength="64" spellcheck="false"></label></div><p class="hint tight" data-en="A new HWID is generated when opening this page. For an existing subscription device, enter its HWID before generating commands.">При открытии страницы создаётся новый HWID. Для уже привязанного устройства укажите его HWID перед генерацией команд.</p></details>
+<label class="wide"><span data-en="Existing HWID (optional)">Прежний HWID (необязательно)</span><input id="hwid" maxlength="64" spellcheck="false"></label></div><p class="hint tight" data-en="By default the router derives its HWID from its serial number or CHR system ID. Status shows the resulting HWID. Enter a value only to keep a previously registered ID.">Роутер вычисляет HWID по серийному номеру, а CHR — по системному ID. Готовый HWID виден в «Статусе». Заполните поле, чтобы сохранить ранее зарегистрированный HWID.</p></details>
 <div class="part"><button class="primary" data-en="Generate commands" type="submit">Сгенерировать команды</button><p class="error" id="error" role="alert"></p></div>
 </form>
 <div class="work"><section class="panel" aria-labelledby="outputHeading"><div class="work-head"><h2 id="outputHeading" data-en="RouterOS commands">Команды RouterOS</h2><div class="tabs" aria-label="RouterOS">
-<button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
+<button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="servers" data-en="Server IDs">Серверы</button><button data-tab="reconfigure" data-en="Settings">Перенастройка</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
 <div class="terminal"><div class="bar"><span class="dot"></span><span id="filename"></span></div><pre id="preview" tabindex="0"></pre></div>
 <div class="result-info"><div class="actions"><button id="copy" class="primary" data-en="Copy">Копировать</button><button id="download" data-en="Download .rsc">Скачать .rsc</button></div><p id="instruction" class="hint"></p><p class="feedback" id="feedback" role="status"></p></div></section>
 <details class="panel guide" open><summary data-en="Installing on your router">Как установить на роутер</summary><ol>
 <li data-en="Use ARM64 RouterOS 7.24.x or newer in the 7.x series with the matching Container package. Enable container and scheduler in device-mode.">Нужна RouterOS 7.24.x или новее в ветке 7.x на ARM64 с пакетом Container той же версии. Разрешите container и scheduler в device-mode.</li>
 <li data-en="Choose a Docker Hub image or upload a local ARM64 .tar to WinBox Files. Check your LAN and WAN interface names.">Выберите образ Docker Hub или загрузите локальный .tar для ARM64 в WinBox Files. Сверьте имена интерфейсов LAN и WAN.</li>
 <li data-en="Copy Check into New Terminal, then run Install. For a downloaded script use /import file-name=sota-install.rsc. The install file contains the key; delete it after importing.">Вставьте «Проверку» в New Terminal, затем выполните «Установку». Скачанный скрипт запускается через /import file-name=sota-install.rsc. Файл установки содержит ключ. Удалите его после импорта.</li></ol></details></div></div></main>
+<script type="text/plain" id="servers-rsc">
+{
+:local c [/container/find where name="sota-vpn" and comment="sota-configurator-v1"]
+:if ([:len $c] != 1) do={ :error "Install the Sota container first. Its server ID can be left empty." }
+:if (![/container/get $c running]) do={ :error "Start the Sota container first. With an empty SOTA_SERVER_ID it only serves the catalog." }
+/container/shell $c cmd="/sota-ctl servers" no-sh
+}
+</script>
+<script type="text/plain" id="reconfigure-rsc">
+{
+:local envList "sota-vpn-env"
+:if ([:len [/container/find where name="sota-vpn" and comment="sota-configurator-v1"]] != 1) do={ :error "Sota configurator installation required" }
+:local keys {"SOTA_SERVER_ID";"SOTA_PROTOCOL";"SOTA_AUTOSTART"}
+:local labels {"SOTA_SERVER_ID"="Server ID";"SOTA_PROTOCOL"="Protocol (auto/vless/hysteria2)";"SOTA_AUTOSTART"="Start on boot (0/1)"}
+:local before [:toarray ""]
+:local changed [:toarray ""]
+:put "Enter keeps the current value. Use the Servers script to look up an ID."
+:foreach k in=$keys do={
+    :local entry [/container/envs/find where list=$envList and key=$k]
+    :if ([:len $entry] != 1) do={ :error ("Missing or duplicate env: " . $k) }
+    :local old [:tostr [/container/envs/get $entry value]]
+    :set ($before->$k) $old
+    :local answer [:tostr [/terminal/ask prompt=(($labels->$k) . " [" . $old . "]")]]
+    :if (([:len $answer] > 0) && ($answer != $old)) do={
+        :if ($k = "SOTA_SERVER_ID") do={
+            :local n [:tonum $answer]
+            :if (([:typeof $n] != "num") || ($n < 0) || ([:tostr $n] != $answer)) do={ :error "Enter a non-negative decimal server ID" }
+        }
+        :if (($k = "SOTA_PROTOCOL") && ($answer != "auto") && ($answer != "vless") && ($answer != "hysteria2")) do={ :error "Expected auto, vless or hysteria2" }
+        :if (($k = "SOTA_AUTOSTART") && ($answer != "0") && ($answer != "1")) do={ :error "Expected 0 or 1" }
+        :set ($changed->$k) $answer
+    }
+}
+:if ([:len $changed] = 0) do={ :put "No changes" } else={
+    :foreach k,v in=$changed do={ :put ($k . ": " . ($before->$k) . " -> " . $v) }
+    :local ok [:tostr [/terminal/ask prompt="Save changes? [y/N]"]]
+    :if (($ok = "y") || ($ok = "Y")) do={
+        :local saved [:toarray ""]
+        :onerror err in={
+            :foreach k,v in=$changed do={
+                :local e [/container/envs/find where list=$envList and key=$k]
+                :if (([:len $e] != 1) || ([:tostr [/container/envs/get $e value]] != ($before->$k))) do={ :error ("Concurrent change: " . $k) }
+                /container/envs/set $e value=$v
+                :set ($saved->$k) $v
+            }
+        } do={
+            :foreach k,v in=$saved do={
+                :local e [/container/envs/find where list=$envList and key=$k]
+                :if (([:len $e] = 1) && ([:tostr [/container/envs/get $e value]] = $v)) do={ /container/envs/set $e value=($before->$k) }
+            }
+            :error $err
+        }
+        :put "Saved. Connection settings apply on the next container start."
+    } else={ :put "Cancelled" }
+}
+}
+</script>
 <script id="generator">
 function createCommands(input, lang = "ru", checkOnly = false) {
   const message = (ru, en) => lang === "ru" ? ru : en;
@@ -110,8 +168,8 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const include = mode === "list" ? parseRules(input.include) : [], exclude = parseRules(input.exclude);
   if (!checkOnly) {
     requireValue(/^[\x21-\x7e]{1,256}$/.test(key), "Введите ключ подписки Sota.", "Enter the Sota subscription key.");
-    requireValue(/^(0|[1-9]\d{0,18})$/.test(server) && BigInt(server) <= 9223372036854775807n, "Нужен числовой ID сервера Sota.", "Enter a numeric Sota server ID.");
-    requireValue(/^[0-9a-f]{64}$/i.test(hwid), "HWID должен содержать 64 hex-символа.", "HWID must be 64 hexadecimal characters.");
+    requireValue(!server || (/^(0|[1-9]\d{0,18})$/.test(server) && BigInt(server) <= 9223372036854775807n), "Нужен числовой ID сервера Sota.", "Enter a numeric Sota server ID.");
+    requireValue(!hwid || /^[0-9a-f]{64}$/i.test(hwid), "HWID должен содержать 64 hex-символа.", "HWID must be 64 hexadecimal characters.");
     requireValue(["auto","vless","hysteria2"].includes(protocol), "Проверьте транспорт.", "Check the transport.");
     requireValue(mode !== "list" || include.length, "Добавьте хотя бы одно назначение для VPN.", "Add at least one VPN destination.");
   }
@@ -166,11 +224,14 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const startProcess = ':if ([/container/get $c stopped]) do={ /container/start $c }';
   const stopProcess = ':if ([/container/get $c running]) do={ /container/stop $c }';
   const manual = ':global sotaCfgManual true';
+  const serverEnv = '[/container/envs/get [find where list="'+env+'" and key="SOTA_SERVER_ID"] value]';
+  const noServer = '[:len [:tostr '+serverEnv+']] = 0';
   const bootScript = [
     ':global sotaCfgManual', ':if ($sotaCfgManual=true) do={ :return }', getContainer,
     `:local setting [/container/envs/find where list="${env}" and key="SOTA_AUTOSTART"]`,
     ':if ([:len $setting]!=1) do={ :return }',
     `:if ([/container/envs/get $setting value]="0") do={ ${stopState}; :return }`,
+    `:if (${noServer}) do={ ${stopState} }`,
     ':for attempt from=1 to=60 do={ :if ($sotaCfgManual=true) do={ :return }; :if ([/container/get $c running]) do={ :return }; :if ([/container/get $c stopped]) do={ :do { /container/start $c } on-error={} }; :delay 1s }'
   ].join("; ");
   const attach = (menu, args, selector) => {
@@ -186,10 +247,16 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       return add("/ip/dns/static",`${selector} type=FWD disabled=no address-list=${list}`);
     });
   }
-  const vars = {SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,SOTA_HWID:hwid,SOTA_PROTOCOL:protocol,SOTA_LAN_CIDR:sourceIP,SOTA_AUTOSTART:boot?"1":"0"};
+  const vars = {SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_LAN_CIDR:sourceIP,SOTA_AUTOSTART:boot?"1":"0"};
   const privateNets = ["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","224.0.0.0/4","240.0.0.0/4",sourceIP,link.text];
   const install = [
-    ...preflight, add("/system/script",'name=sota-install-owner source=":return" policy=read'),
+    ...preflight,
+    ...(!hwid ? [
+      ':local machine [:tostr [/system/routerboard/get serial-number]]',
+      ':if ($machine = "") do={ :set machine [:tostr [/system/license/get system-id]] }',
+      fail('$machine = ""', "Router identifier unavailable; enter a previously registered HWID")
+    ] : []),
+    add("/system/script",'name=sota-install-owner source=":return" policy=read'),
     add("/disk",`type=tmpfs slot=${ram} tmpfs-max-size=32M`),
     `:for n from=1 to=30 do={ :if ([:len [/file/find where name="${ram}" and type="disk"]]>0) do={ :break }; :delay 1s }`,
     fail(found("/file",`name="${ram}" and type="disk"`)+" = 0","RAM disk did not mount"),
@@ -205,12 +272,13 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     add("/ip/firewall/mangle",`chain=sota-policy ${mode==="list"?"dst-address-list="+a+" ":""}action=mark-routing new-routing-mark=${table} passthrough=no`),
     attach("/ip/firewall/filter",`chain=forward in-interface=sota-link src-address=${sourceIP} action=drop`,'chain="forward" and dynamic=no'),
     ...["in-interface","out-interface"].map(dir=>attach("/ip/firewall/filter",`chain=forward ${dir}=sota-link connection-state=established,related action=accept`,'chain="forward" and action=fasttrack-connection')),
+    ...(!hwid ? [`/container/envs/add list=${env} key=SOTA_MACHINE_ID value=$machine`] : []),
     ...Object.entries(vars).map(([k,v])=>`/container/envs/add list=${env} key=${k} value=${quote(v)}`),
     add("/container",`${imageArg} name=sota-vpn envlist=${env} interface=sota-veth0 root-dir=${ram}/root layer-dir=${layers} dns=${dns} shm-size=16M tmpfs=/run/sota-core:256M:0700 logging=no start-on-boot=no`),
     getContainer,
     ':for n from=1 to=180 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }',
     fail('![/container/get $c stopped]',"Container import failed; inspect the image and remove the partial installation"),
-    ...(boot ? [startProcess] : [stopState]),
+    ...(!server ? [stopState, ...(boot ? [startProcess] : [])] : boot ? [startProcess] : [stopState]),
     // Cached answers from before the FWD rules were installed do not populate
     // their address lists on RouterOS 7.24.6. Clear them before enabling policy.
     ...(hasDomain ? ["/ip/dns/cache/flush"] : []),
@@ -227,11 +295,11 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     `/container/envs/remove [find where list="${env}"]`,
     `/disk/remove [find where slot="${ram}" and ${tag}]`, `/system/script/remove ${marker}`, ':put "Sota removed"'];
   return {check:block(preflight), ...(checkOnly ? {} : {install:block(install)}),
-    start:block([ownership,manual,getContainer,startState,startProcess]),
+    start:block([ownership,manual,getContainer,`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,startProcess]),
     stop:block([ownership,manual,getContainer,stopState,stopProcess]),
     status:block([ownership,getContainer,':put ("Container running: " . [/container/get $c running])',
       `:put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0))`,
-      ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota status" no-sh; /container/shell $c cmd="/sota core-status" no-sh }']),
+      ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota-ctl details" no-sh }']),
     remove:block(remove)};
 }
 </script>
@@ -246,6 +314,8 @@ function initConfigurator() {
     install:["В предпросмотре ключ скрыт. Копия и файл содержат настоящий ключ.","The preview masks the key. The clipboard and download contain the actual key."],
     start:["Новые соединения выбранных клиентов пойдут по правилам VPN.","New connections from the selected clients follow the VPN rules."],
     stop:["Возвращает клиентам обычный WAN до следующей загрузки.","Restores ordinary WAN for these clients until the next boot."],
+    servers:["Запросит актуальные ID и названия серверов для ключа установленного контейнера. При пустом ID контейнер можно запустить для просмотра каталога.","Reads the live catalog for the installed subscription. Start the container with an empty server ID for catalog-only use."],
+    reconfigure:["Запустите в интерактивном терминале WinBox или SSH. Enter оставляет значение. Настройки подключения вступают в силу при следующем запуске контейнера.","Run in an interactive WinBox or SSH terminal. Enter keeps the current value. Connection changes apply on the next container start."],
     status:["Показывает состояние туннеля, загрузку и версию ядра. Для проверки выхода откройте сервис проверки IP на выбранном клиенте.","Shows tunnel state, engine download status and version. Check the exit IP from a selected LAN client."],
     remove:["Удаляет контейнер, его env и сетевые правила установки. Загруженный архив и слои образа остаются на роутере.","Removes the container, its env and generated network rules. The uploaded archive and image layers stay on the router."]
   };
@@ -279,6 +349,7 @@ function initConfigurator() {
       try { outputs=createCommands(values(),lang,true); } catch { outputs={}; }
       $("error").textContent=err.message;
     }
+    for (const name of ["servers","reconfigure"]) outputs[name]=$(name+"-rsc").textContent.trim()+"\n";
     preview();
   }
   function append(id, content) {
@@ -286,7 +357,6 @@ function initConfigurator() {
     $(id).value=rows.join("\n");
     update();
   }
-  $("hwid").value=Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,"0")).join("");
   $("settings").addEventListener("input", event=>{ if (fields.includes(event.target.id)||event.target.id==="boot") update(); });
   $("settings").addEventListener("submit", event=>{
     event.preventDefault();

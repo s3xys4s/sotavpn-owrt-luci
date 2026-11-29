@@ -1,0 +1,27 @@
+{
+  "date": "2026-11-29",
+  "platform": "RouterOS CHR 7.24.6 ARM64",
+  "image_tar_sha256": "aa0c48ec321e667fde10447899818e26890163542c5c539bc600eaf44736fed9",
+  "catalog_only_install": {
+    "server_id": "",
+    "tunnel_status": "waiting-for-server",
+    "core_status": "waiting-for-server",
+    "wan_override_records": 1,
+    "hwid_matches_sha256_of_chr_system_id": true
+  },
+  "server_list": {
+    "api_path": "/connection/list",
+    "identity": "existing registered HWID",
+    "unique_server_ids": 41,
+    "first_server_id": 8,
+    "tunnel_status_after_query": "waiting-for-server"
+  },
+  "interactive_terminal": {
+    "test_image_tar_sha256": "7d2791a5384d51394f60a429c5150ad42e60a19897aca8a7e6bac99edaeba3f3",
+    "enter_at_every_prompt": "no changes",
+    "empty_save_confirmation": "cancelled, no changes",
+    "invalid_protocol_after_entering_server_id": "rejected, no changes",
+    "confirmed_values": {"SOTA_SERVER_ID": "8", "SOTA_PROTOCOL": "vless", "SOTA_AUTOSTART": "0"},
+    "tunnel_status_after_save": "waiting-for-server"
+  }
+}

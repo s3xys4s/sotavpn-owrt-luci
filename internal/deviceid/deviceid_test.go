@@ -1,9 +1,20 @@
-package main
+package deviceid
 
 import (
 	"testing"
 	"testing/fstest"
 )
+
+func TestRouterMachineIDMatchesLinuxInput(t *testing.T) {
+	const seed = "\ufeff0123456789abcdef0123456789abcdef\n"
+	id, err := MachineID(seed)
+	if err != nil || id != "3eb1bd439947eb762998e566ccc2e099c791118b2f40579cc4f7da2b5061b7f9" {
+		t.Fatalf("unexpected router ID %q: %v", id, err)
+	}
+	if _, err := MachineID(" \n"); err == nil {
+		t.Fatal("accepted empty machine ID")
+	}
+}
 
 // Captured X-HWID values from the unmodified Sota Connect 1.8.11+1892 Linux
 // client sending its subscription/profile request in an offline fixture.
@@ -25,7 +36,7 @@ func TestLinuxHWIDMatchesSotaConnect(t *testing.T) {
 			if tc.lsb != "" {
 				root["etc/lsb-release"] = &fstest.MapFile{Data: []byte(tc.lsb)}
 			}
-			got, err := linuxHWID(root, func() (string, error) { return "sota-fixture", nil })
+			got, err := Linux(root, func() (string, error) { return "sota-fixture", nil })
 			if err != nil || got != tc.want {
 				t.Fatalf("X-HWID differs from original client: %v", err)
 			}

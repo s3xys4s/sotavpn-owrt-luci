@@ -64,7 +64,13 @@ try {
   assert.ok(await run(byId("preview")+".textContent.includes('SOTA_LAN_CIDR')"));
   await click("#language");
   assert.equal(await run("document.documentElement.lang"),"en");
-  assert.match(await run(byId("hwid")+".value"),/^[a-f0-9]{64}$/);
+  assert.equal(await run(byId("hwid")+".value"),"");
+  for (const action of ["servers","reconfigure"]) {
+    await click("[data-tab="+action+"]");
+    const script=await run(byId("preview")+".textContent");
+    assert.ok(!script.includes("/container/stop") && !script.includes("/container/start"));
+    assert.ok(script.includes(action==="servers"?"/sota-ctl servers":"/terminal/ask"));
+  }
   const key='qa-"$\\-fixture';
   await set("key",key); await set("server","42"); await set("mode","list");
   await run("document.getElementById('preset').value='YouTube';document.getElementById('preset').dispatchEvent(new Event('change'))");
@@ -89,6 +95,11 @@ try {
   assert.match(rsc,/root-dir=sota-work\/root .*logging=no/);
   assert.ok(rsc.includes("tmpfs=/run/sota-core:256M:0700"));
   assert.ok(rsc.includes('remote-image="s3xys4s/sotavpn-routeros:latest"'));
+  assert.ok(rsc.includes("key=SOTA_MACHINE_ID value=$machine") && !rsc.includes("key=SOTA_HWID value="));
+  await set("server",""); await run(byId("settings")+".requestSubmit()");
+  assert.ok((await run(byId("preview")+".textContent")).includes('key=SOTA_SERVER_ID value=""'));
+  await set("server","42"); await set("hwid","a".repeat(64)); await run(byId("settings")+".requestSubmit()");
+  assert.ok((await run(byId("preview")+".textContent")).includes('key=SOTA_HWID value="'+"a".repeat(64)+'"'));
   assert.ok(!rsc.includes("Upload the ARM64 .tar"));
   await set("repository","example/project:v2"); await run(byId("settings")+".requestSubmit()");
   assert.ok((await run(byId("preview")+".textContent")).includes('remote-image="example/project:v2"'));
