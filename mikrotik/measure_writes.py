@@ -23,7 +23,10 @@ def disk_counters(stream):
             raise RuntimeError("RouterOS observer disconnected")
     if not select.select([stream], [], [], 8)[0]:
         raise RuntimeError("RouterOS sector sample timed out")
-    sectors = int(stream.readline())
+    return int(stream.readline()), *system_disk_counters()
+
+
+def system_disk_counters():
     with socket.socket(socket.AF_UNIX) as monitor:
         monitor.settimeout(5)
         monitor.connect(str(LAB / "vm/monitor"))
@@ -43,7 +46,7 @@ def disk_counters(stream):
         if not drive:
             raise RuntimeError("CHR system disk counters unavailable")
         stats = dict(re.findall(rb"(\w+)=(\d+)", drive[1]))
-    return sectors, int(stats[b"wr_bytes"]), int(stats[b"wr_operations"])
+    return int(stats[b"wr_bytes"]), int(stats[b"wr_operations"])
 
 
 def traffic():
