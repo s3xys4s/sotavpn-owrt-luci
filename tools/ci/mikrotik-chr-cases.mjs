@@ -39,6 +39,8 @@ try {
     const fixture=process.env.SOTA_CHR_FIXTURE==="1";
     const presets=fixture && job.mode==="list" ? ["chatgpt-domains","telegram"] : job.services;
     await page.locator("#boot").setChecked(fixture ? false : job.boot);
+    if(process.env.SOTA_CHR_CONSUME==="1" && job.name==="full")
+      await page.locator("#consume").evaluate(el=>el.click());
     for(const service of presets) await page.locator("#preset").selectOption(service);
     if(job.name==="combined" && !fixture) {
       await page.locator("details").filter({has:page.locator("#bypassPreset")}).locator("summary").click();

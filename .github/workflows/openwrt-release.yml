@@ -170,7 +170,7 @@ jobs:
           "${guest[@]}" sh mikrotik/lab-vm.sh up
           "${guest[@]}" /usr/bin/python3 mikrotik/router.py prepare
           echo '{"key":"ci-fixture","server":"","hwid":""}' |
-            SOTA_CHR_FIXTURE=1 node tools/ci/mikrotik-chr-cases.mjs full combined |
+            SOTA_CHR_FIXTURE=1 SOTA_CHR_CONSUME=1 node tools/ci/mikrotik-chr-cases.mjs full combined |
             "${guest[@]}" /usr/bin/python3 mikrotik/test_clean_install.py receive full combined
           "${guest[@]}" /usr/bin/python3 mikrotik/test_chr_fixture.py dist/sota-routeros-arm64.tar
 

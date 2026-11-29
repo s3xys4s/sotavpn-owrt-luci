@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from router import LAB, call, wait
-from test_clean_install import BOX, CLIENT_NS, empty, run_download, upload
+from test_clean_install import BOX, CASES, CLIENT_NS, empty, run_download, upload
 
 
 def main(archive):
@@ -18,10 +18,10 @@ def main(archive):
     call("/ip/dns/set allow-remote-requests=yes")
     call("/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment=base-fasttrack")
     call('/file/add name=keep.txt type=file contents="baseline"')
-    upload(archive, "sota-routeros-arm64.tar")
     counter = ':put [/ip/firewall/mangle/get [find where chain="sota-policy" and action=mark-routing] packets]'
     for case in ("full", "combined"):
         empty()
+        upload(archive, "sota-routeros-arm64.tar")
         call('/file/add name=sota-vpn-layers type=directory')
         run_download(case, "check", success=False)
         assert call(':put [:len [/system/script/find where name="sota-install-owner"]]') == "0"
@@ -29,6 +29,10 @@ def main(archive):
         run_download(case, "check")
         run_download(case, "install")
         try:
+            assert call(':put [:len [/file/find where name="sota-routeros-arm64.tar"]]') == ("0" if case=="full" else "1")
+            # A saved installer contains its key. A user file with a similar name must survive.
+            upload(CASES/case/"sota-install.rsc", "sota-install.rsc")
+            if case=="full": call('/file/add name=sota-stop.rsc type=file contents="user script"')
             run_download(case, "start")
             wait(lambda: call(":put [/container/get " + BOX + " running]") == "true", 120)
             assert call(':put [:len [/ip/firewall/address-list/find where list="sota-paused"]]') == "1"
@@ -48,6 +52,8 @@ def main(archive):
         finally:
             run_download(case, "remove")
         empty()
+        assert call(':put [:len [/file/find where name="sota-install.rsc"]]') == "0"
+        assert call(':put [/file/get [find where name="sota-stop.rsc"] contents]') == "user script"
         assert call(':put [/file/get [find where name="keep.txt"] contents]') == "baseline"
         print("PASS factory CHR:",case,"install, start/stop, routing, full uninstall",flush=True)
 

@@ -84,6 +84,7 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
 <p data-en="After saving a new server or protocol, use Stop and Start when you are ready to switch the tunnel.">После сохранения нового сервера или протокола нажмите «Стоп» и «Старт», когда будете готовы переключить туннель.</p>
 </details></div></div></main>
 <script type="text/plain" id="servers-rsc">
+# Sota Gateway RouterOS v1 servers
 {
 :local c [/container/find where name="sota-vpn" and comment="sota-configurator-v1"]
 :if ([:len $c] != 1) do={ :error "Install the Sota container first. Its server ID can be left empty." }
@@ -92,6 +93,7 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
 }
 </script>
 <script type="text/plain" id="reconfigure-rsc">
+# Sota Gateway RouterOS v1 reconfigure
 {
 :local envList "sota-vpn-env"
 :if ([:len [/container/find where name="sota-vpn" and comment="sota-configurator-v1"]] != 1) do={ :error "Sota configurator installation required" }
@@ -342,6 +344,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const ownLayers = ':local ownLayers ([/system/script/get '+marker+' source] = ":return true")';
   const legacyLayers = "sota-image-layers";
   const layerGuard = fail('$ownLayers && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+layers+'" or layer-dir="'+layers+'")]] > 0)', "Another container uses the Sota layers; move it before uninstalling");
+  const cleanScripts = ':foreach action in={"check";"install";"start";"stop";"status";"servers";"reconfigure";"remove"} do={ :local file ("sota-" . $action . ".rsc"); :local id [/file/find where name=$file]; :local signature ("# Sota Gateway RouterOS v1 " . $action); :if ([:len $id]=1) do={ :if (([/file/get $id size] >= [:len $signature]) && (([/file/read file=$file offset=0 chunk-size=[:len $signature] as-value]->"data") = $signature)) do={ /file/remove $id } } }';
   const remove = [ownership,ownLayers,layerGuard,
     ...(input.legacyCleanup ? [fail('(!$ownLayers) && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+legacyLayers+'" or layer-dir="'+legacyLayers+'")]] > 0)', "Another container uses the legacy layer directory")] : []),manual,`/system/scheduler/remove ${owned}`,
     `/ip/firewall/mangle/remove ${owned}`, startState,
@@ -353,7 +356,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     `/disk/remove [find where slot="${ram}" and ${tag}]`,
     `:if ($ownLayers) do={ /file/remove [find where name="${layers}"]; :if ([:len [/file/find where name="${layers}"]]>0) do={ :error "Layer directory still present; retry Uninstall" } }`,
     ...(input.legacyCleanup ? [`:if (!$ownLayers) do={ /file/remove [find where name="${legacyLayers}"]; :if ([:len [/file/find where name="${legacyLayers}"]]>0) do={ :error "Legacy layer directory still present" } }`] : []),
-    ":set sotaCfgManual", `/system/script/remove ${marker}`, ':put "Sota removed"'];
+    cleanScripts, ":set sotaCfgManual", `/system/script/remove ${marker}`, ':put "Sota removed"'];
 
   function installScript() {
     const pos = install.findIndex(line=>line.startsWith("/ip/firewall/mangle/add"));
@@ -367,13 +370,14 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     blocks.push(block([ownership,...install.slice(pos).filter(line=>line!==machineRow)]));
     return blocks.join("");
   }
-  return {check:block(preflight), ...(checkOnly ? {} : {install:installScript()}),
+  const commands = {check:block(preflight), ...(checkOnly ? {} : {install:installScript()}),
     start:block([ownership,manual,getContainer,`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,startProcess]),
     stop:block([ownership,manual,getContainer,stopState,stopProcess]),
     status:block([ownership,getContainer,':put ("Container running: " . [/container/get $c running])',
       `:put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0))`,
       ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota-ctl details" no-sh }']),
     remove:block(remove)};
+  return Object.fromEntries(Object.entries(commands).map(([action,script])=>[action,"# Sota Gateway RouterOS v1 "+action+"\n"+script]));
 }
 </script>
 <script>
@@ -390,7 +394,7 @@ function initConfigurator() {
     servers:["Запросит актуальные ID и названия серверов для ключа установленного контейнера. При пустом ID контейнер можно запустить для просмотра каталога.","Reads the live catalog for the installed subscription. Start the container with an empty server ID for catalog-only use."],
     reconfigure:["Запустите в интерактивном терминале WinBox или SSH. Enter оставляет значение. Настройки подключения вступают в силу при следующем запуске контейнера.","Run in an interactive WinBox or SSH terminal. Enter keeps the current value. Connection changes apply on the next container start."],
     status:["Показывает состояние туннеля, загрузку и версию ядра. Для проверки выхода откройте сервис проверки IP на выбранном клиенте.","Shows tunnel state, engine download status and version. Check the exit IP from a selected LAN client."],
-    remove:["Удаляет контейнер, его env, маршруты, правила DNS, RAM-диск и каталог слоёв установки 0.3.0. Файлы .rsc, загруженные через WinBox, можно удалить в Files.","Removes the container, env, routing and DNS rules, RAM disk and the 0.3.0 installation’s layer directory. Remove any .rsc files uploaded through WinBox in Files."]
+    remove:["Удаляет контейнер, его env, маршруты, правила DNS, RAM-диск и каталог слоёв установки 0.3.0. Скрипты этой версии со стандартными именами в корне Files также удаляются.","Removes the container, env, routing and DNS rules, RAM disk and the 0.3.0 installation’s layer directory. Also removes this version’s generated .rsc files under their original names in the Files root."]
   };
   const catalog = new Map(JSON.parse($("preset-data").textContent));
   const names = {youtube:"YouTube",discord:"Discord",meta:"Meta",instagram:"Instagram",twitter:"Twitter / X",chatgpt:"ChatGPT",telegram:"Telegram"};
