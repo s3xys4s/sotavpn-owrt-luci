@@ -10,6 +10,58 @@ Sota Gateway runs a Sota Connect VPN on an ARM64 OpenWrt router. Devices on the 
 
 Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota Connect’s original `kittend` VPN engine.
 
+## Install and use
+
+**1. Download the bundle for your Routerich AX3000.** In LuCI, open **Status → Overview** and check the OpenWrt version. Under **Assets** in the latest release, choose the ZIP for that firmware. [Download the release bundles](https://github.com/s3xys4s/sotavpn-owrt-luci/releases/latest)
+
+| OpenWrt version | ZIP filename ends in | Package manager |
+| --- | --- | --- |
+| 24.10.8 | `OpenWrt-24.10.8.zip` | `opkg` (IPK) |
+| 25.12.6 | `OpenWrt-25.12.6.zip` | `apk` (APK) |
+
+**2. Copy the files to the router.** On your computer, extract the entire ZIP into an empty folder named `sota-install`. Open a terminal in its parent directory and replace `192.168.1.1` with your router's IP. The first command shows the board, firmware and free space. Allow room in `/tmp` for the extracted ZIP and about 42 MiB in `/overlay` for the executables, plus space for dependencies.
+
+```sh
+ssh root@192.168.1.1 "ubus call system board && df -h /tmp /overlay"
+scp -O -r sota-install root@192.168.1.1:/tmp/
+ssh root@192.168.1.1
+```
+
+**3. Install the packages.** In the SSH session, run the block for your firmware. The router needs access to its firmware's package feeds to download dependencies, including the matching `kmod-tun` kernel module.
+
+**OpenWrt 24.10.8**
+
+```sh
+cd /tmp/sota-install &&
+sha256sum -c SHA256SUMS &&
+opkg update &&
+opkg install ./sota-gateway_*_aarch64_cortex-a53.ipk ./luci-app-sota_*_all.ipk
+```
+
+**OpenWrt 25.12.6**
+
+```sh
+cd /tmp/sota-install &&
+sha256sum -c SHA256SUMS &&
+cp ./sota-lab.pem /etc/apk/keys/sota-lab.pem &&
+apk update &&
+apk verify ./sota-gateway-*.apk ./luci-app-sota-*.apk &&
+apk add ./sota-gateway-*.apk ./luci-app-sota-*.apk
+```
+
+**4. Start the service.** After installation succeeds, run these commands on the router for either OpenWrt version.
+
+```sh
+/etc/init.d/sota enable &&
+/etc/init.d/sota start &&
+/etc/init.d/firewall reload &&
+/etc/init.d/rpcd restart
+```
+
+**5. Verify the connection in LuCI.** Refresh the page and open **Services → Sota Gateway**. Under **Network and DNS**, select the client LAN interface (usually `br-lan`) and apply the settings. If software or hardware flow offloading is enabled in the firewall settings, turn it off before starting the VPN. Under **VPN connection → Subscription key**, save your Sota key, choose a server and press **Start**. Click **Check IP** to see the WAN and tunnel exit addresses.
+
+## Features
+
 - **Connection.** Auto follows the provider profile. VLESS and Hysteria2 select a transport explicitly. Start remembers the connection across reboots. Stop restores normal routing and DNS and persists across reboots. Restart reconnects the selected server. OpenWrt's `procd` supervises the service.
 - **Routing and DNS.** Enter one IPv4/CIDR, exact domain or wildcard per line. Combine manual rules, uploaded TXT files and periodically refreshed HTTP(S) lists. Exceptions take priority and go through WAN. Set a DNS resolver or a DNS over HTTPS endpoint with bootstrap DNS. Domain rules use IPv4 answers from the gateway's resolver. The active policy blocks IPv6 forwarding on the selected LAN interface.
 - **Management.** LuCI follows the OpenWrt language and includes IP diagnostics, recent logs and a read-only HWID field. The router packages use LuCI exclusively. The repository also contains the optional standalone HTTP panel for a trusted Linux lab, with its own language selector.
@@ -73,22 +125,6 @@ For a fork, set the repository Actions secret `SOTA_APK_SIGNING_KEY` to the PEM 
 Every branch push and pull request runs regression tests. Chrome checks that both ChatGPT lists can be removed and restored. Two native ARM64 jobs install the built IPKs/APKs into clean Routerich OpenWrt filesystems. They exercise LuCI and rpcd, real LAN packet classification and CIDR exceptions, domain and wildcard DNS rules, authenticated DoH, tunnel traffic and core failure using local fixtures. Both jobs must pass before tag publication. A pull request uses a temporary APK key. The live subscription and full VM reboot checks are documented in [the lab regression report](openwrt/REGRESSION.md).
 
 A Chrome test opens the compiled standalone panel at mobile width with fixture RPC responses. It exercises both languages, Start/Stop/Restart, transport selection, IP diagnostics, log filtering, DoH, routing exceptions, and uploading a TXT file across multiple RPC chunks.
-
-## Install and use
-
-Copy both packages for the matching release into a dedicated directory on the router. For 25.12.6 also copy the public `sota-lab.pem`. From that directory run the commands for your release.
-
-| OpenWrt | Install |
-| --- | --- |
-| 24.10.8 | `opkg update && opkg install ./sota-gateway_*.ipk ./luci-app-sota_*.ipk` |
-| 25.12.6 | `cp sota-lab.pem /etc/apk/keys/ && apk update && apk verify ./*.apk && apk add ./*.apk` |
-
-Enable and start the service, reload the firewall and restart rpcd. Open **Services → Sota Gateway**, enter the subscription key, select the client-facing interface (usually `br-lan`), server and protocol, then press **Start** and **Check IP**. Disable software and hardware flow offloading on the router before enabling the policy.
-
-```sh
-/etc/init.d/sota enable && /etc/init.d/sota start &&
-/etc/init.d/firewall reload && /etc/init.d/rpcd restart
-```
 
 ## Development and tests
 
