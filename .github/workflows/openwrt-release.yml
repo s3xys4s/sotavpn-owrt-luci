@@ -174,6 +174,15 @@ jobs:
             "${guest[@]}" /usr/bin/python3 mikrotik/test_clean_install.py receive full combined
           "${guest[@]}" /usr/bin/python3 mikrotik/test_chr_fixture.py dist/sota-routeros-arm64.tar
 
+  pages:
+    if: github.repository == 's3xys4s/sotavpn-router' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: [build, mikrotik, chr]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/configurator-pages.yml
+
   registry:
     name: Check Docker Hub publication settings
     if: >-

@@ -12,7 +12,7 @@ import sys
 import time
 import traceback
 
-from router import LAB, PORT, call, reboot, wait
+from router import LAB, PORT, call, reboot, ssh_command, wait
 
 CLIENT_NS = os.environ.get("SOTA_TEST_CLIENT_NS","sota-clean-client")
 LAN = "192.0.2.10"
@@ -88,6 +88,12 @@ def run_download(case, action, success=True):
     dst="check-sota-"+action+".rsc"
     upload(src,dst)
     try:
+        if not success:
+            assert action=="check"
+            result=subprocess.run([*ssh_command(),"/import file-name="+dst],text=True,capture_output=True,timeout=60)
+            if "Script Error:" not in result.stdout:
+                raise AssertionError("preflight did not reject the conflicting configuration")
+            return result.stdout
         out=call("/import file-name="+dst,timeout=1800)
         ok="Script file loaded and executed successfully" in out or (action=="status" and "connected" in out)
         if success != ok:

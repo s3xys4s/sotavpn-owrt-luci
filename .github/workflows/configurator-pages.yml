@@ -1,15 +1,7 @@
 name: MikroTik configurator on GitHub Pages
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - docs/mikrotik-configurator.html
-      - cmd/panel/presets/**
-      - tools/sync-mikrotik-presets.mjs
-      - tools/mikrotik_configurator_test.mjs
-      - .github/workflows/configurator-pages.yml
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -25,12 +17,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Verify the standalone page and publish only its HTML
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: mikrotik-arm64
+          path: image
+      - name: Package the standalone page and the tested ARM64 image
         run: |
           node tools/sync-mikrotik-presets.mjs --check
           CHROME=$(command -v google-chrome) node tools/mikrotik_configurator_test.mjs
-          mkdir site
+          (cd image && sha256sum -c SHA256SUMS)
+          mkdir -p site/downloads
           cp docs/mikrotik-configurator.html site/index.html
+          cp image/sota-routeros-arm64.tar site/downloads/
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: site

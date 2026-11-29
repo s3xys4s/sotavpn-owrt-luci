@@ -38,6 +38,7 @@ try {
     },values);
     const fixture=process.env.SOTA_CHR_FIXTURE==="1";
     const presets=fixture && job.mode==="list" ? ["chatgpt-domains","telegram"] : job.services;
+    await page.locator("#autoClients").setChecked(job.name==="full");
     await page.locator("#boot").setChecked(fixture ? false : job.boot);
     if(process.env.SOTA_CHR_CONSUME==="1" && job.name==="full")
       await page.locator("#consume").evaluate(el=>el.click());

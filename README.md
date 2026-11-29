@@ -12,7 +12,7 @@ Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota 
 
 ## Install on MikroTik
 
-Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or download the [offline HTML](https://github.com/s3xys4s/sotavpn-router/raw/refs/heads/master/docs/mikrotik-configurator.html) to use locally. Under **Router and image**, the default image is `s3xys4s/sotavpn-routeros:latest`. You can edit the Docker Hub repository and tag, or select a local ARM64 archive. Enter the Sota subscription and network settings, then run **Check** and **Install** in WinBox. Starting a configured VPN downloads the official engine into RAM. [Docker Hub](https://hub.docker.com/r/s3xys4s/sotavpn-routeros) · [MikroTik installation and SDK](mikrotik/README.en.md)
+Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/), enter the subscription key and check the LAN and WAN interfaces. By default the installer detects the IPv4 subnet on the selected LAN, downloads the tested ARM64 image from the project site into RAM and creates six commands under **System → Scripts**. Turn off subnet detection to enter a client IP or CIDR. Run **Install** in WinBox, or upload just `sota-install.rsc` and run `/import file-name=sota-install.rsc`. Under **Router and image**, Docker Hub uses the editable repository `s3xys4s/sotavpn-routeros:latest`. A local archive is also supported. [Offline HTML](https://github.com/s3xys4s/sotavpn-router/raw/refs/heads/master/docs/mikrotik-configurator.html) · [MikroTik guide](mikrotik/README.en.md)
 
 **Uninstall** removes the container, env, route and DNS rules, RAM disk, image layers and recognized installer scripts. For local image import, you can also select automatic removal of the uploaded archive.
 

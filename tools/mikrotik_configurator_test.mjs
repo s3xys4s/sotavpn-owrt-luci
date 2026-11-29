@@ -77,7 +77,7 @@ try {
       assert.ok(await run(examples+".open"));
       await click("#reconfigureExamples details summary");
       const text = await run(examples+".innerText");
-      assert.ok(text.includes("/import file-name=sota-reconfigure.rsc") && text.includes("3 -> 8"));
+      assert.ok(text.includes("/system/script/run sota-reconfigure") && text.includes("3 -> 8"));
       assert.ok(text.includes("SOTA_PROTOCOL: auto -> vless"));
       for (const output of ["Save changes? [y/N]","Saved. Connection settings apply on the next container start.","No changes"])
         assert.ok(text.includes(output) && script.includes(output));
@@ -90,7 +90,15 @@ try {
   await click("#theme");
   assert.equal(await run("document.documentElement.dataset.theme"),"light");
   const key='qa-"$\\-fixture';
-  await set("key",key); await set("server","42"); await set("mode","list");
+  await set("key",key); await set("server","42");
+  await run(byId("settings")+".requestSubmit()");
+  const automatic=await run(byId("preview")+".textContent");
+  assert.ok(automatic.includes('url="https://s3xys4s.github.io/sotavpn-router/downloads/sota-routeros-arm64.tar"'));
+  assert.ok(automatic.includes('key=SOTA_LAN_CIDR value=$lanCidr') && automatic.includes('check-certificate=yes'));
+  for(const action of ["start","stop","servers","reconfigure","status","remove"])
+    assert.ok(automatic.includes('/system/script/add name=sota-'+action+' '),action);
+  await click("#autoClients"); assert.ok(!await run(byId("clients")+".disabled"));
+  await set("imageSource","hub"); await set("mode","list");
   await run("document.getElementById('preset').value='telegram';document.getElementById('preset').dispatchEvent(new Event('change'))");
   assert.ok(await run(byId("includeChosen")+".textContent.includes('Telegram')"));
   await run("(()=>{const dt=new DataTransfer();dt.items.add(new File(['198.51.100.9/24\\n*.example.org'],'dest.txt'));const el=document.querySelector('[data-target=include]');el.files=dt.files;el.dispatchEvent(new Event('change'));})()");

@@ -6,17 +6,17 @@ The SDK builds an OCI image containing an env-configured Go supervisor. A local 
 
 ## Install with WinBox
 
-Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or save the [offline configurator](../docs/mikrotik-configurator.html) and open the HTML file in a browser. Under **Router and image**, keep `s3xys4s/sotavpn-routeros:latest` or enter another Docker Hub `namespace/image:tag`. The Check script verifies that RouterOS uses Docker Hub. For offline image import, select the local archive option and upload `sota-routeros-arm64.tar` to Files. Enter the subscription key and client IPv4 address or subnet. Supply a numeric Sota server ID if you already know it. Check the LAN and WAN interfaces. Generate the commands, then run Check and Install in New Terminal or download the individual `.rsc` files. Reopen the page to get the service controls without entering the key.
+Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or save the [offline HTML](../docs/mikrotik-configurator.html). Enter the subscription key, choose the LAN and WAN interfaces, and generate **Install**. The default source downloads the verified OCI from the project site into the router’s RAM disk over HTTPS. Paste the script into New Terminal, or upload just `sota-install.rsc` and run `/import file-name=sota-install.rsc`. The installer checks the router and creates `sota-start`, `sota-stop`, `sota-status`, `sota-servers`, `sota-reconfigure` and `sota-remove` under **System → Scripts**. You can also choose an editable Docker Hub image or a local .tar. Automatic subnet detection uses the network prefix of the selected LAN interface. If it has several IPv4 networks, turn off detection and enter the desired IP or CIDR manually.
 
 Select **Only listed destinations** to combine manual rules, imported TXT and any of the six service domain/IPv4 pairs or Telegram IPv4 networks. Add **Russian sites** under **Direct exceptions** to use the Sota Connect bypass list. The page carries the same snapshots as LuCI. Generate a new installation script to use newer snapshots. For large lists, download the script and run `/import file-name=sota-install.rsc` in WinBox. The theme follows the system until you choose one in the header.
 
 ### Find server IDs and edit settings
 
-With the configurator you can install with an empty Server ID. Start the container to enter catalog-only mode. LAN uses ordinary WAN and the VPN engine stays unloaded. In WinBox **New Terminal**, paste **Server IDs** or import the file from the installer ZIP:
+With the configurator you can install with an empty Server ID. Start the container to enter catalog-only mode. LAN uses ordinary WAN and the VPN engine stays unloaded. Run the installed controls from WinBox **New Terminal**.
 
 ```routeros
-/import file-name=sota-servers.rsc
-/import file-name=sota-reconfigure.rsc
+/system/script/run sota-servers
+/system/script/run sota-reconfigure
 ```
 
 The first script prints the live subscription catalog with ID, country and name. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`) and boot setting (`0` or `1`). Enter keeps each value. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**. The subscription key is edited there.
