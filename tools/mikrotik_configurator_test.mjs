@@ -125,6 +125,21 @@ try {
   assert.ok(await run("document.querySelector('[data-tab=install]').disabled"));
   await set("imageSource","file"); await run(byId("settings")+".requestSubmit()");
   assert.ok((await run(byId("preview")+".textContent")).includes('file="sota-routeros-arm64.tar"'));
+  await click("#consume"); await run(byId("settings")+".requestSubmit()");
+  assert.ok((await run(byId("preview")+".textContent")).includes('/file/remove [find where name="sota-routeros-arm64.tar"]'));
+  await click("[data-tab=remove]");
+  const uninstall=await run(byId("preview")+".textContent");
+  assert.ok(uninstall.includes('/file/remove [find where name="sota-vpn-layers"]'));
+  assert.ok(!uninstall.includes("sota-routeros-arm64.tar") && uninstall.includes("sota-install-owner"));
+  await run("for(const id of ['youtube-domains','chatgpt-cidr4']){let el=document.getElementById('preset');el.value=id;el.dispatchEvent(new Event('change'))}");
+  await run("let bypass=document.getElementById('bypassPreset');bypass.value='sota-ru';bypass.dispatchEvent(new Event('change'))");
+  await run(byId("settings")+".requestSubmit()");
+  assert.ok(await run(byId("copy")+".disabled && !document.getElementById('download').disabled"));
+  assert.equal(await run(byId("error")+".textContent"),"");
+  assert.ok(await run(byId("instruction")+".textContent.includes('/import')"));
+  for (const side of ["include","exclude"]) {
+    await run("while(document.querySelector('#"+side+"Chosen button')) document.querySelector('#"+side+"Chosen button').click()");
+  }
   await click("#language");
   assert.equal(await run("document.documentElement.lang"),"ru");
   assert.equal(await run(examples+".querySelector('summary').textContent"),"Как перенастроить в WinBox");

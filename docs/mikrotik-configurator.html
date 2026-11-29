@@ -21,6 +21,7 @@ header{background:#163c34;color:#f3f8f4}header .wrap{height:64px;display:flex;al
 :root[data-theme=dark] .tabs button[aria-pressed=true]{color:#c5f7da;background:#254c3a}
 :root[data-theme=dark] .examples pre{background:#16231d;color:#c2dbc9}
 :root[data-theme=dark] .error{color:#ffaaa2}:root[data-theme=dark] .feedback{color:#a5e2bb}
+a{color:var(--green)}
 .header-tools,.chosen{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.chosen:empty{display:none}.chosen button{padding:3px 8px;margin-top:6px;font-size:13px}.tools select{max-width:100%}
 </style>
 </head>
@@ -50,6 +51,7 @@ header{background:#163c34;color:#f3f8f4}header .wrap{height:64px;display:flex;al
 <label class="wide"><span data-en="Image source">Источник образа</span><select id="imageSource"><option value="hub">Docker Hub</option><option value="file" data-en="Local .tar in WinBox Files">Локальный .tar в WinBox Files</option></select></label>
 <label class="wide" id="repositoryBox"><span data-en="Docker Hub repository and tag">Репозиторий и тег Docker Hub</span><input id="repository" value="s3xys4s/sotavpn-routeros:latest" maxlength="256" spellcheck="false"></label>
 <label class="wide" id="archiveBox" hidden><span data-en="ARM64 image path in WinBox Files">Путь к образу ARM64 в WinBox → Files</span><input id="image" value="sota-routeros-arm64.tar"></label>
+<p class="wide hint" id="archiveLink" hidden><a href="https://github.com/s3xys4s/sotavpn-router/releases/latest/download/sota-routeros-arm64.tar" data-en="Download the ARM64 image from GitHub Releases">Скачать образ ARM64 из GitHub Releases</a></p>
 <label class="wide tick" id="consumeBox" hidden><input type="checkbox" id="consume"><span data-en="Delete the uploaded .tar after a successful import">Удалить загруженный .tar после успешного импорта</span></label>
 <label class="wide"><span data-en="Existing HWID (optional)">Прежний HWID (необязательно)</span><input id="hwid" maxlength="64" spellcheck="false"></label></div><p class="hint tight" data-en="By default the router derives its HWID from its serial number or CHR system ID. Status shows the resulting HWID. Enter a value only to keep a previously registered ID.">Роутер вычисляет HWID по серийному номеру, а CHR — по системному ID. Готовый HWID виден в «Статусе». Заполните поле, чтобы сохранить ранее зарегистрированный HWID.</p></details>
 <div class="part"><button class="primary" data-en="Generate commands" type="submit">Сгенерировать команды</button><p class="error" id="error" role="alert"></p></div>
@@ -455,6 +457,7 @@ function initConfigurator() {
   }
   function update(full=false, selectTab=true) {
     $("repositoryBox").hidden=$("imageSource").value!=="hub";
+    $("archiveLink").hidden=$("imageSource").value==="hub";
     $("consumeBox").hidden=$("imageSource").value==="hub";
     $("archiveBox").hidden=$("imageSource").value!=="file";
     $("includeBox").hidden=$("mode").value!=="list";

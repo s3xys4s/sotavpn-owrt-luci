@@ -108,5 +108,5 @@ taskset -c "$cpu" setpriv --reuid="$user" --regid="$(id -gn "$user")" --init-gro
     -daemonize -display none -pidfile "$run/qemu.pid" \
     -serial "unix:$run/serial,server=on,wait=off" -monitor "unix:$run/monitor,server=on,wait=off" \
     -drive "file=$run/router.raw,if=virtio,format=raw" \
-    -netdev user,id=wan,hostfwd=tcp:127.0.0.1:22361-:22 -device virtio-net-pci,netdev=wan,mac=52:54:00:4d:4b:01 \
-    -netdev "tap,id=lan,ifname=$tap,script=no,downscript=no" -device virtio-net-pci,netdev=lan,mac=52:54:00:4d:4b:02
+    -netdev user,id=wan,hostfwd=tcp:127.0.0.1:22361-:22 -device virtio-net-pci,romfile=,netdev=wan,mac=52:54:00:4d:4b:01 \
+    -netdev "tap,id=lan,ifname=$tap,script=no,downscript=no" -device virtio-net-pci,romfile=,netdev=lan,mac=52:54:00:4d:4b:02

@@ -173,6 +173,14 @@ def check_host(host, direction, matched=None):
     raise RuntimeError(host+": "+str(last))
 
 
+def check_telegram():
+    probe=check_host("api.telegram.org","vpn")
+    networks=(Path(__file__).resolve().parents[1]/"cmd/panel/presets/telegram.txt").read_text().splitlines()
+    assert any(ipaddress.ip_address(probe["address"]) in ipaddress.ip_network(row)
+               for row in networks if row and ":" not in row)
+    record("Telegram CIDR", **probe)
+
+
 def empty():
     for menu, where in [("/container",""),("/container/envs",""),("/ip/dns/static",OWNER),
                         ("/ip/firewall/mangle",OWNER),("/ip/firewall/filter",OWNER),("/ip/firewall/nat",OWNER),
@@ -250,6 +258,7 @@ def execute(case, baseline):
             assert int(call(':put [:len [/ip/firewall/address-list/find where list="sota-include" and dynamic=no]]'))>0
             for host in HOSTS[service]:
                 record("service",service=service,**check_host(host,"vpn","sota-include"))
+            if service=="telegram": check_telegram()
             control=counted_request("one.one.one.one","1.0.0.1","wan")
             record("single preset",service=service,domain_rules=rule_count,control=control)
         elif case=="combined":
@@ -257,10 +266,11 @@ def execute(case, baseline):
                 if HOSTS[service]:
                     record("combined service",service=service,**check_host(HOSTS[service][0],"vpn","sota-include"))
             assert call(':put [:len [/ip/firewall/address-list/find where list="sota-include" and address="149.154.160.0/20"]]')=="1"
-            record("Telegram CIDR installed")
+            check_telegram()
             record("CIDR",**counted_request("one.one.one.one","1.1.1.1","vpn"))
             record("unlisted",**counted_request("one.one.one.one","1.0.0.1","wan"))
             record("exception",**check_host("www.example.com","wan","sota-direct"))
+            record("Russian bypass",**check_host("yandex.ru","wan","sota-direct"))
             reboot("clean-chr")
             wait(lambda: call(':put [/container/get '+BOX+' stopped]')=="true" and full_probe()==baseline,140)
             record("boot default off restores WAN")
