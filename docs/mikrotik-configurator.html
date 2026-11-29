@@ -77,19 +77,23 @@ a{color:var(--green)}
 <p data-en="Install creates the controls under System → Scripts. To edit the settings, run this command in New Terminal.">Установщик создаёт команды управления в System → Scripts. Для перенастройки выполните в New Terminal команду ниже.</p>
 <pre class="command"><code>/system/script/run sota-reconfigure</code></pre>
 <h4 data-en="Change only the server">Поменять только сервер</h4>
-<p><span data-en="At the server prompt enter auto for automatic selection or a numeric ID from Server IDs. To keep protocol and boot settings, press">В поле сервера введите auto для автоматического выбора или числовой ID из вкладки «Серверы». Чтобы сохранить протокол и автозапуск, нажмите</span> <kbd>Enter</kbd><span data-en=". At the save prompt, enter y.">. При запросе сохранения введите y.</span></p>
+<p><span data-en="At the server prompt enter auto for automatic selection or a numeric ID from Server IDs. To keep the protocol, boot setting and subscription key, press">В поле сервера введите auto для автоматического выбора или числовой ID из вкладки «Серверы». Чтобы сохранить протокол, автозапуск и ключ, нажмите</span> <kbd>Enter</kbd><span data-en=". At the save prompt, enter y.">. При запросе сохранения введите y.</span></p>
 <pre><samp>SOTA_SERVER_ID: 3 -&gt; auto
 Save changes? [y/N] <b>y</b>
 Saved. Connection settings apply on the next container start.</samp></pre>
 <details class="tight"><summary data-en="Change only the protocol">Поменять только протокол</summary>
-<p><span data-en="At the server prompt press">В поле ID нажмите</span> <kbd>Enter</kbd><span data-en=", enter vless at the protocol prompt and press Enter again for the boot setting.">, в поле протокола введите vless, а для автозапуска снова нажмите Enter.</span></p>
+<p><span data-en="At the server prompt press">В поле ID нажмите</span> <kbd>Enter</kbd><span data-en=", enter vless at the protocol prompt and press Enter for the boot setting and subscription key.">, в поле протокола введите vless, а для автозапуска и ключа нажмите Enter.</span></p>
 <pre><samp>SOTA_PROTOCOL: auto -&gt; vless
 Save changes? [y/N] <b>y</b>
 Saved. Connection settings apply on the next container start.</samp></pre></details>
+<h4 data-en="Replace the subscription key">Сменить ключ подписки</h4>
+<p data-en="Press Enter for server, protocol and boot. Enter the new key at the last prompt and confirm with y.">Нажмите Enter для сервера, протокола и автозапуска. В последнем поле введите новый ключ и подтвердите замену буквой y.</p>
+<pre><samp>Subscription key will be replaced
+Save changes? [y/N] <b>y</b></samp></pre>
 <h4 data-en="Keep the current settings">Оставить текущие настройки</h4>
-<p><span data-en="Press">Нажмите</span> <kbd>Enter</kbd> <span data-en="at all three prompts. The script finishes with">на всех трёх запросах. Скрипт завершится сообщением</span></p>
+<p><span data-en="Press">Нажмите</span> <kbd>Enter</kbd> <span data-en="at all four prompts. The script finishes with">на всех четырёх запросах. Скрипт завершится сообщением</span></p>
 <pre><samp>No changes</samp></pre>
-<p data-en="After saving a new server or protocol, use Stop and Start when you are ready to switch the tunnel.">После сохранения нового сервера или протокола нажмите «Стоп» и «Старт», когда будете готовы переключить туннель.</p>
+<p data-en="After saving a new key, server or protocol, use Stop and Start when you are ready to switch the tunnel.">После сохранения нового ключа, сервера или протокола нажмите «Стоп» и «Старт», когда будете готовы переключить туннель.</p>
 </details></div></div></main>
 <script type="text/plain" id="servers-rsc">
 # Sota Gateway RouterOS v1 servers
@@ -105,7 +109,7 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
 {
 :local envList "sota-vpn-env"
 :if ([:len [/container/find where name="sota-vpn" and comment="sota-configurator-v1"]] != 1) do={ :error "Sota configurator installation required" }
-:local keys {"SOTA_SERVER_ID";"SOTA_PROTOCOL";"SOTA_AUTOSTART"}
+:local keys {"SOTA_SERVER_ID";"SOTA_PROTOCOL";"SOTA_AUTOSTART";"SOTA_ACCESS_KEY"}
 :local labels {"SOTA_SERVER_ID"="Server ID (auto/number)";"SOTA_PROTOCOL"="Protocol (auto/vless/hysteria2)";"SOTA_AUTOSTART"="Start on boot (0/1)"}
 :local before [:toarray ""]
 :local changed [:toarray ""]
@@ -115,7 +119,23 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
     :if ([:len $entry] != 1) do={ :error ("Missing or duplicate env: " . $k) }
     :local old [:tostr [/container/envs/get $entry value]]
     :set ($before->$k) $old
-    :local answer [:tostr [/terminal/ask prompt=(($labels->$k) . " [" . $old . "]")]]
+    :local answer ""
+    :if ($k = "SOTA_ACCESS_KEY") do={
+        :put "New subscription key (hidden, Enter to keep):"
+        :while (true) do={
+            :local ch [/terminal/inkey]
+            :if (($ch = 13) || ($ch = 10)) do={ :break }
+            :if (($ch = 3) || ($ch = 4) || ($ch = 27)) do={ :error "Cancelled" }
+            :if (($ch = 8) || ($ch = 127)) do={
+                :if ([:len $answer] > 0) do={ :set answer [:pick $answer 0 ([:len $answer] - 1)] }
+            } else={
+                :if (($ch < 33) || ($ch > 126) || ([:len $answer] >= 256)) do={ :error "Use 1 to 256 printable ASCII characters without spaces" }
+                :set answer ($answer . [:convert from=byte-array to=raw {$ch}])
+            }
+        }
+    } else={
+        :set answer [:tostr [/terminal/ask prompt=(($labels->$k) . " [" . $old . "]")]]
+    }
     :if (([:len $answer] > 0) && ($answer != $old)) do={
         :if (($k = "SOTA_SERVER_ID") && ($answer != "auto")) do={
             :local n [:tonum $answer]
@@ -127,7 +147,9 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
     }
 }
 :if ([:len $changed] = 0) do={ :put "No changes" } else={
-    :foreach k,v in=$changed do={ :put ($k . ": " . ($before->$k) . " -> " . $v) }
+    :foreach k,v in=$changed do={
+        :if ($k = "SOTA_ACCESS_KEY") do={ :put "Subscription key will be replaced" } else={ :put ($k . ": " . ($before->$k) . " -> " . $v) }
+    }
     :local ok [:tostr [/terminal/ask prompt="Save changes? [y/N]"]]
     :if (($ok = "y") || ($ok = "Y")) do={
         :local saved [:toarray ""]

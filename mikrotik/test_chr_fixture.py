@@ -94,7 +94,9 @@ def exercise(archive):
             for name in ("start","stop","status","servers","reconfigure","update-core","import-core","remove"):
                 assert call(f':put [:len [/system/script/find where name="sota-{name}" and comment="sota-configurator-v1"]]')=="1"
             if case=="full":
-                assert call(':put [/system/scheduler/get [find where name="sota-weekly-fallback"] interval]') in ("1w","7d")
+                from test_reconfigure import check_key_dialog
+                check_key_dialog()
+                assert call(':put ([/system/scheduler/get [find where name="sota-weekly-fallback"] interval] = 7d)')=="true"
                 assert call(':put [/container/mounts/get [find where dst="/fallback"] mode]')=="ro"
                 call("/system/script/run sota-weekly-fallback")
                 assert not call('/file/print terse where name~"ci-fallback/sota-weekly"')

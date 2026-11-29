@@ -27,7 +27,13 @@ With the configurator you can install with an empty Server ID. Start the contain
 /system/script/run sota-reconfigure
 ```
 
-The first script prints the live subscription catalog with ID, country, name, provider recommendation and the lowest measured latency to each location’s gateways. `ICMP` means ping, `TCP` is the time to connect to port 443 when ICMP does not reply, and a dash means no measurement. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`) and boot setting (`0` or `1`). Enter keeps each value. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**. The subscription key is edited there.
+The first script prints the live subscription catalog with ID, country, name, provider recommendation and the lowest measured latency to each location’s gateways. `ICMP` means ping, `TCP` is the time to connect to port 443 when ICMP does not reply, and a dash means no measurement. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`), boot setting (`0` or `1`) and subscription key. Enter keeps each value. The confirmation shows that the key will change without displaying either key. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**.
+
+To update just the dialog on an existing installation, upload [sota-reconfigure.rsc](https://s3xys4s.github.io/sotavpn-router/sota-reconfigure.rsc) to the top level of **Files** and run this command once in WinBox.
+
+```routeros
+/system/script/set [find where name="sota-reconfigure" and comment="sota-configurator-v1"] source=[/file/get "sota-reconfigure.rsc" contents]
+```
 
 Start and Stop record your current choice on the RouterOS RAM disk. If RouterOS restarts its management services and reruns the startup script, it restores that choice. Rebooting the router clears the RAM disk and applies `SOTA_AUTOSTART` again.
 
