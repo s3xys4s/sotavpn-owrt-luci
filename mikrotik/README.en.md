@@ -35,6 +35,8 @@ The generator sets `tmpfs=/run/sota-core:256M:0700` and `logging=no`. The tmpfs 
 
 Run `make package` to build the OCI image, verify its layers and generate the installer and source ZIPs in `build/mikrotik/`. On a running lab, `sudo make test-core-boot` measures CHR system disk writes across a cold download and checks client TCP/UDP egress.
 
+On CHR 7.24.6, the first measured cold start after image replacement took 531 s through the LAN probe and recorded three system-disk writes (20 KiB). A second cold start took 634 s and recorded zero writes over 679 s. Both connected using the engine in RAM. These guest-wide counters cannot identify the writer. [Cold-start measurements](benchmarks/chr-arm64-cdn-boot.json)
+
 The OCI image ships the supervisor, system networking utilities, libraries and CA certificates. After `skopeo login docker.io`, publish your ARM64 archive with `skopeo copy oci-archive:build/mikrotik/sota-routeros-arm64.tar docker://docker.io/USER/REPO:arm64`. Substitute your own repository. To upgrade an existing configurator installation, use its Uninstall script and then install the new image with the new Install script.
 
 ## Run the development lab
