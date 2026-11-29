@@ -10,6 +10,12 @@ Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or s
 
 Select **Only listed destinations** to combine manual rules, imported TXT and any of the six service domain/IPv4 pairs or Telegram IPv4 networks. Add **Russian sites** under **Direct exceptions** to use the Sota Connect bypass list. The page carries the same snapshots as LuCI. Generate a new installation script to use newer snapshots. For large lists, download the script and run `/import file-name=sota-install.rsc` in WinBox. The theme follows the system until you choose one in the header.
 
+### Interface only
+
+Choose **Routing mode → Interface only (manual routing)** to select VPN traffic yourself. The container connects to the `sota-link` bridge through `sota-veth0`. The configurator and `sota-status` show the container IP. Use it as the gateway for your own IPv4 routes. The default subnet `172.29.63.0/30` gives the container `172.29.63.2`.
+
+RouterOS creates a connected /30 when it assigns the interface address. You manage static routes, routing tables, packet marks, firewall, NAT and DNS. The container needs Internet access through the existing WAN, with a suitable masquerade rule or a return route. Start and Stop control the container. Your routes remain configured after stopping or uninstalling the VPN.
+
 ### Find server IDs and edit settings
 
 With the configurator you can install with an empty Server ID. Start the container to enter catalog-only mode. LAN uses ordinary WAN and the VPN engine stays unloaded. Run the installed controls from WinBox **New Terminal**.

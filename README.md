@@ -16,6 +16,8 @@ Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/), ent
 
 **Uninstall** removes the container, env, route and DNS rules, RAM disk, image layers and recognized installer scripts. For local image import, you can also select automatic removal of the uploaded archive.
 
+Choose **Interface only** to manage IPv4 routes yourself. The configurator shows the container IP to use as your gateway. [Manual routing on MikroTik](mikrotik/README.en.md#interface-only)
+
 The **Server IDs** script reads the live subscription catalog. You can install with an empty server ID and keep clients on WAN while you choose. **Settings** prompts for the ID, protocol and startup mode. Enter keeps the displayed value. Connection changes take effect on the next container start.
 
 ## Install on OpenWrt

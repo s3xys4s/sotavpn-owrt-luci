@@ -261,7 +261,17 @@ def execute(case, baseline):
             run_download(case,"start")
         wait(ready, 900)
         assert "connected" in run_download(case,"status")
-        if case.startswith("service-"):
+        if case=="interface":
+            assert full_probe()==baseline
+            address="1.1.1.1"
+            peer=call(':put [/interface/veth/get [find where name="sota-veth0"] address]').split("/")[0]
+            call(f'/ip/route/add dst-address={address}/32 gateway={peer} comment=manual-client-test')
+            try:
+                record("administrator route",**counted_request("one.one.one.one",address,"vpn"))
+                record("ordinary WAN",**counted_request("one.one.one.one","1.0.0.1","wan"))
+            finally:
+                call('/ip/route/remove [find where comment="manual-client-test"]')
+        elif case.startswith("service-"):
             service,=meta["services"]
             rule_count=int(call(':put [:len [/ip/dns/static/find where address-list="sota-include"]]'))
             assert bool(rule_count)==bool(HOSTS[service])
@@ -335,7 +345,7 @@ def receive_cases(requested):
     from tempfile import TemporaryDirectory
     if CASES.exists():
         raise SystemExit("Choose a fresh lab directory for the browser cases")
-    available={"full","combined","vless","hysteria2",*["service-"+service for service in HOSTS]}
+    available={"full","combined","interface","vless","hysteria2",*["service-"+service for service in HOSTS]}
     expected=set(requested) if requested else available.copy()
     if not expected <= available: raise ValueError("unknown CHR case")
     with TemporaryDirectory(dir="/run") as staging:
@@ -362,4 +372,4 @@ if __name__=="__main__":
     os.umask(0o077)
     if sys.argv[1:2]==["receive"]: receive_cases(sys.argv[2:])
     elif sys.argv[1:2]==["dns"]: print(json.dumps(dns_addresses(sys.argv[2])))
-    else: main(sys.argv[1:] or ["full",*["service-"+service for service in HOSTS],"combined","vless","hysteria2"])
+    else: main(sys.argv[1:] or ["full",*["service-"+service for service in HOSTS],"combined","interface","vless","hysteria2"])

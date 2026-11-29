@@ -37,16 +37,17 @@ a{color:var(--green)}
 <p class="wide hint" data-en="Leave the ID empty to install first and list the available servers. LAN traffic will use the normal WAN until you select a server.">Можно оставить ID пустым. После установки скрипт «Серверы» покажет доступные ID. До выбора сервера трафик клиентов пойдёт через обычный WAN.</p>
 <label class="wide tick"><input id="boot" type="checkbox" checked><span data-en="Start VPN when the router boots">Запускать VPN при загрузке роутера</span></label></div></section>
 <section class="part"><h2 data-en="Routing">Маршрутизация</h2><div class="grid">
-<label class="wide tick"><input id="autoClients" type="checkbox" checked><span data-en="Detect the client subnet from the LAN interface at installation">Определить подсеть клиентов по LAN-интерфейсу при установке</span></label>
+<label class="wide"><span data-en="Routing mode">Режим маршрутизации</span><select id="mode"><option value="all" data-en="All Internet IPv4 traffic">Весь IPv4-трафик в интернет</option><option value="list" data-en="Only listed destinations">Только указанные назначения</option><option value="interface" data-en="Interface only (manual routing)">Только интерфейс (ручная маршрутизация)</option></select></label>
+<p class="wide hint" id="interfaceHint" hidden></p>
+<label class="wide tick" id="autoClientBox"><input id="autoClients" type="checkbox" checked><span data-en="Detect the client subnet from the LAN interface at installation">Определить подсеть клиентов по LAN-интерфейсу при установке</span></label>
 <label class="wide" id="manualClientBox"><span data-en="Client IPv4 address or subnet">IPv4-адрес или подсеть клиентов</span><input id="clients" value="192.168.88.0/24" spellcheck="false"></label>
-<label class="wide"><span data-en="Send through VPN">Через VPN</span><select id="mode"><option value="all" data-en="All Internet IPv4 traffic">Весь IPv4-трафик в интернет</option><option value="list" data-en="Only listed destinations">Только указанные назначения</option></select></label>
 <div class="wide" id="includeBox" hidden><label><span data-en="VPN destinations">Назначения для VPN</span><textarea id="include" rows="3" spellcheck="false" placeholder="1.1.1.1/32&#10;*.example.com"></textarea></label>
 <div class="tools"><select id="preset" aria-label="VPN"><option value="" data-en="Add a service list…">Добавить список сервиса…</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="include"></label></div><div id="includeChosen" class="chosen"></div></div>
-<details class="wide"><summary data-en="Direct exceptions">Исключения для прямого доступа</summary><label class="tight"><span data-en="Use WAN for these destinations">Через WAN для этих назначений</span><textarea id="exclude" rows="3" spellcheck="false" placeholder="203.0.113.0/24&#10;example.com"></textarea></label><div class="tools"><select id="bypassPreset" aria-label="WAN"><option value="" data-en="Add an exception list…">Добавить список исключений…</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="exclude"></label></div><div id="excludeChosen" class="chosen"></div></details></div>
-<p class="hint tight" data-en="One IPv4/CIDR or domain per line. *.example.com matches subdomains. Clients must use the router for DNS-based rules. Local networks use WAN routing; IPv6 keeps its current policy.">По одному IPv4/CIDR или домену на строку. *.example.com охватывает поддомены. Для доменных правил DNS клиентов должен указывать на роутер. Локальные сети и IPv6 сохраняют обычную маршрутизацию.</p></section>
+<details class="wide" id="excludeBox"><summary data-en="Direct exceptions">Исключения для прямого доступа</summary><label class="tight"><span data-en="Use WAN for these destinations">Через WAN для этих назначений</span><textarea id="exclude" rows="3" spellcheck="false" placeholder="203.0.113.0/24&#10;example.com"></textarea></label><div class="tools"><select id="bypassPreset" aria-label="WAN"><option value="" data-en="Add an exception list…">Добавить список исключений…</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="exclude"></label></div><div id="excludeChosen" class="chosen"></div></details></div>
+<p class="hint tight" id="rulesHint" data-en="One IPv4/CIDR or domain per line. *.example.com matches subdomains. Clients must use the router for DNS-based rules. Local networks use WAN routing; IPv6 keeps its current policy.">По одному IPv4/CIDR или домену на строку. *.example.com охватывает поддомены. Для доменных правил DNS клиентов должен указывать на роутер. Локальные сети и IPv6 сохраняют обычную маршрутизацию.</p></section>
 <details class="part"><summary data-en="Router and image">Роутер и образ</summary><div class="grid tight">
-<label><span data-en="LAN interface">Интерфейс LAN</span><input id="lan" value="bridge"></label>
-<label><span data-en="WAN interface">Интерфейс WAN</span><input id="wan" value="ether1"></label>
+<label id="lanBox"><span data-en="LAN interface">Интерфейс LAN</span><input id="lan" value="bridge"></label>
+<label id="wanBox"><span data-en="WAN interface">Интерфейс WAN</span><input id="wan" value="ether1"></label>
 <label><span data-en="Container subnet (/30)">Подсеть контейнера (/30)</span><input id="link" value="172.29.63.0/30"></label>
 <label><span data-en="Container DNS (IPv4)">DNS контейнера (IPv4)</span><input id="dns" value="1.1.1.1"></label>
 <label class="wide"><span data-en="Image source">Источник образа</span><select id="imageSource"><option value="release" data-en="Project website · download on the router">Сайт проекта · скачать на роутере</option><option value="hub">Docker Hub</option><option value="file" data-en="Local .tar in WinBox Files">Локальный .tar в WinBox Files</option></select></label>
@@ -63,7 +64,7 @@ a{color:var(--green)}
 <div class="result-info"><label id="legacyCleanupBox" class="tick tight" hidden><input type="checkbox" id="legacyCleanup"><span data-en="Also delete the old installation’s sota-image-layers directory">Удалить также каталог старой установки sota-image-layers</span></label><div class="actions"><button id="copy" class="primary" data-en="Copy">Копировать</button><button id="download" data-en="Download .rsc">Скачать .rsc</button></div><p id="instruction" class="hint"></p><p class="feedback" id="feedback" role="status"></p></div></section>
 <details class="panel guide" open><summary data-en="Installing on your router">Как установить на роутер</summary><ol>
 <li data-en="Use ARM64 RouterOS 7.24.x or newer in the 7.x series with the matching Container package. Enable container and scheduler in device-mode.">Нужна RouterOS 7.24.x или новее в ветке 7.x на ARM64 с пакетом Container той же версии. Разрешите container и scheduler в device-mode.</li>
-<li data-en="Check the LAN and WAN interfaces. The router downloads the image from the project website into RAM; Docker Hub and a local archive are also available.">Сверьте имена интерфейсов LAN и WAN. По умолчанию роутер сам скачает образ с сайта проекта в RAM. Также доступны Docker Hub и локальный архив.</li>
+<li data-en="For automatic routing, check the LAN and WAN interfaces. The router downloads the image from the project website into RAM; Docker Hub and a local archive are also available.">Для автоматической маршрутизации сверьте имена интерфейсов LAN и WAN. По умолчанию роутер сам скачает образ с сайта проекта в RAM. Также доступны Docker Hub и локальный архив.</li>
 <li data-en="Run Install once in New Terminal or import sota-install.rsc. It checks prerequisites and installs the service controls under System → Scripts. Delete the install file after importing to remove your key from Files.">Выполните «Установку» один раз в New Terminal или импортируйте sota-install.rsc. Скрипт проверит условия и создаст команды в System → Scripts. После импорта удалите установочный файл с ключом из Files.</li></ol></details>
 <details class="panel examples" id="reconfigureExamples" open>
 <summary data-en="Reconfigure in WinBox">Как перенастроить в WinBox</summary>
@@ -162,6 +163,23 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
 ]
 </script>
 <script id="generator">
+function ipv4(value) {
+  const parts = value.split(".");
+  if (parts.length !== 4 || !parts.every(p => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) < 256)) return null;
+  return parts.reduce((n, p) => n * 256 + Number(p), 0);
+}
+function address(n) {
+  return [24,16,8,0].map(shift => (n >>> shift) & 255).join(".");
+}
+function network(value) {
+  const parts = value.split("/");
+  if (parts.length > 2 || (parts.length === 2 && !/^(0|[1-9]\d?)$/.test(parts[1]))) return null;
+  const ip = ipv4(parts[0]), bits = parts.length === 1 ? 32 : Number(parts[1]);
+  if (ip === null || bits > 32) return null;
+  const size = 2 ** (32 - bits), first = ip - ip % size;
+  return {first, last:first+size-1, bits, text:address(first)+"/"+bits};
+}
+
 function createCommands(input, lang = "ru", checkOnly = false) {
   const message = (ru, en) => lang === "ru" ? ru : en;
   function requireValue(condition, ru, en) {
@@ -169,22 +187,6 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   }
   function quote(value) {
     return '"' + value.replace(/[\\$"]/g, ch => "\\" + ch) + '"';
-  }
-  function ipv4(value) {
-    const parts = value.split(".");
-    if (parts.length !== 4 || !parts.every(p => /^(0|[1-9]\d{0,2})$/.test(p) && Number(p) < 256)) return null;
-    return parts.reduce((n, p) => n * 256 + Number(p), 0);
-  }
-  function address(n) {
-    return [24,16,8,0].map(shift => (n >>> shift) & 255).join(".");
-  }
-  function network(value) {
-    const parts = value.split("/");
-    if (parts.length > 2 || (parts.length === 2 && !/^(0|[1-9]\d?)$/.test(parts[1]))) return null;
-    const ip = ipv4(parts[0]), bits = parts.length === 1 ? 32 : Number(parts[1]);
-    if (ip === null || bits > 32) return null;
-    const size = 2 ** (32 - bits), first = ip - ip % size;
-    return {first, last:first+size-1, bits, text:address(first)+"/"+bits};
   }
   function parseRules(raw) {
     const items = new Set();
@@ -201,11 +203,14 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     return [...items];
   }
   const {key, server, protocol, hwid, lan, wan, dns, image, mode, boot} = input;
+  requireValue(["all","list","interface"].includes(mode), "Проверьте режим маршрутизации.", "Check the routing mode.");
+  const managed = mode !== "interface";
+  const detect = managed && input.autoClients;
   const source = network(input.clients), link = network(input.link);
-  requireValue(input.autoClients || source && source.bits > 0, "Проверьте IPv4-адрес или подсеть клиентов.", "Check the client IPv4 address or subnet.");
-  requireValue(link && link.bits === 30 && (input.autoClients || source.last < link.first || source.first > link.last), "Для контейнера нужна отдельная подсеть /30.", "The container needs a separate /30 subnet.");
+  requireValue(!managed || detect || source && source.bits > 0, "Проверьте IPv4-адрес или подсеть клиентов.", "Check the client IPv4 address or subnet.");
+  requireValue(link && link.bits === 30 && (!managed || detect || source.last < link.first || source.first > link.last), "Для контейнера нужна отдельная подсеть /30.", "The container needs a separate /30 subnet.");
   const nic = value => /^[a-zA-Z0-9_. -]{1,63}$/.test(value) && !["sota-link","sota-veth0"].includes(value);
-  requireValue(nic(lan) && nic(wan) && lan !== wan, "Укажите разные интерфейсы LAN и WAN.", "Enter distinct LAN and WAN interfaces.");
+  requireValue(!managed || nic(lan) && nic(wan) && lan !== wan, "Укажите разные интерфейсы LAN и WAN.", "Enter distinct LAN and WAN interfaces.");
   requireValue(ipv4(dns) !== null && ipv4(dns) > 0, "Проверьте IPv4 DNS-сервера.", "Check the DNS server IPv4 address.");
   const fromHub = input.imageSource === "hub";
   const fromRelease = input.imageSource === "release";
@@ -221,8 +226,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     requireValue(/^(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_.-]+\.tar$/.test(image), "Укажите путь к .tar в Files роутера.", "Enter the .tar path in the router's Files.");
     imageArg = "file=" + quote(image);
   }
-  requireValue(["all","list"].includes(mode), "Проверьте режим маршрутизации.", "Check the routing mode.");
-  const include = mode === "list" ? parseRules(input.include) : [], exclude = parseRules(input.exclude);
+  const include = mode === "list" ? parseRules(input.include) : [], exclude = managed ? parseRules(input.exclude) : [];
   if (!checkOnly) {
     requireValue(/^[\x21-\x7e]{1,256}$/.test(key), "Введите ключ подписки Sota.", "Enter the Sota subscription key.");
     requireValue(!server || (/^(0|[1-9]\d{0,18})$/.test(server) && BigInt(server) <= 9223372036854775807n), "Нужен числовой ID сервера Sota.", "Enter a numeric Sota server ID.");
@@ -235,7 +239,8 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const container = '[find where name="sota-vpn" and '+tag+']';
   const ram = "sota-work", layers = "sota-vpn-layers", env = "sota-vpn-env", table = "sota-vpn";
   const b = "sota-direct", a = "sota-include", pause = "sota-paused";
-  const gateway = address(link.first+1), peer = address(link.first+2), sourceIP = input.autoClients ? "$lanCidr" : source.text;
+  const gateway = address(link.first+1), peer = address(link.first+2);
+  const sourceIP = managed ? (detect ? "$lanCidr" : source.text) : "0.0.0.0/0";
   const hasDomain = [...include,...exclude].some(s => !network(s));
   const block = lines => "{\n"+lines.join("\n")+"\n}\n";
   const fail = (expr, reason) => `:if (${expr}) do={ :error ${quote(reason)} }`;
@@ -258,8 +263,8 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     fail(found("/system/package",'name="container" and disabled=no')+" = 0", "Install and enable the matching Container package"),
     fail('![/system/device-mode/get container]', "Enable container in device-mode"),
     fail('![/system/device-mode/get scheduler]', "Enable scheduler in device-mode for env-based boot"),
-    ...[lan,wan].map(name => fail(found("/interface","name="+quote(name))+" = 0","Missing interface: "+name)),
-    ...(input.autoClients ? detectClients : []),
+    ...(managed ? [lan,wan].map(name => fail(found("/interface","name="+quote(name))+" = 0","Missing interface: "+name)) : []),
+    ...(detect ? detectClients : []),
     ...(fromHub ? [
       ':local reg [:tostr [/container/config/get registry-url]]',
       ':if ($reg = "") do={ :set reg [:tostr [/container/config/get assumed-registry-url]] }',
@@ -277,9 +282,9 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     ...scriptNames.map(name=>fail(found("/system/script","name="+quote("sota-"+name))+" > 0","Script name already in use: sota-"+name)),
     ...[["/system/script",'name="sota-install-owner"'],["/system/scheduler",'name="sota-on-boot"'],
       ["/container",'name="sota-vpn"'],["/interface",'name="sota-link" or name="sota-veth0"'],
-      ["/disk",'slot="'+ram+'"'],["/file",'name="'+ram+'"'],["/routing/table",'name="'+table+'"'],
-      ["/container/envs",'list="'+env+'"'],["/ip/firewall/address-list",`list="${a}" or list="${b}" or list="${pause}"`],
-      ["/ip/firewall/mangle",'chain="sota-policy" or jump-target="sota-policy"'],
+      ["/disk",'slot="'+ram+'"'],["/file",'name="'+ram+'"'],["/container/envs",'list="'+env+'"'],
+      ...(managed ? [["/routing/table",'name="'+table+'"'],["/ip/firewall/address-list",`list="${a}" or list="${b}" or list="${pause}"`],
+        ["/ip/firewall/mangle",'chain="sota-policy" or jump-target="sota-policy"']] : []),
       ["/file",'name="'+layers+'"'],["/container",'layer-dir="'+layers+'" or layer-dir="/'+layers+'"']].map(([menu, selector]) => fail(found(menu,selector)+" > 0","Sota name already in use in "+menu+"; check existing installation")),
     `:foreach id in=[/ip/address/find where disabled=no] do={ :local addr [/ip/address/get $id address]; :if (([:toip [:pick $addr 0 [:find $addr "/"]]] in ${link.text})) do={ :error "Container subnet overlaps a router interface" } }`,
     `:foreach id in=[/ip/route/find where connect and routing-table="main"] do={ :local net [/ip/route/get $id dst-address]; :if ([:toip "${gateway}"] in $net) do={ :error "Container subnet overlaps a connected route" } }`
@@ -300,6 +305,10 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   }
   const serverEnv = '[/container/envs/get [find where list="'+env+'" and key="SOTA_SERVER_ID"] value]';
   const noServer = '[:len [:tostr '+serverEnv+']] = 0';
+  const installedInterface = found("/container/envs",`list="${env}" and key="SOTA_ROUTE_MODE" and value="interface"`);
+  const checkMode = fail(installedInterface+(managed ? " > 0" : " = 0"), "Routing mode differs from the installation; use the installed controls in System -> Scripts");
+  const startPolicy = managed ? [`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`] : [];
+  const stopPolicy = managed ? [stopState] : [];
   const bootScript = [
     ':global sotaCfgManual', ':if ($sotaCfgManual=true) do={ :return }', getContainer,
     `:local setting [/container/envs/find where list="${env}" and key="SOTA_AUTOSTART"]`,
@@ -308,8 +317,8 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     // RouterOS can rerun startup after restarting its services while the container
     // and its RAM disk are still alive. A real reboot clears the RAM override.
     `:local modeId ${findMode}; :if ([:len $modeId]=1) do={ :local value [/file/get $modeId contents]; :if ($value="start") do={ :set shouldRun "1" }; :if ($value="stop") do={ :set shouldRun "0" } } else={ :if ([/container/get $c running]) do={ :set shouldRun "1" } }`,
-    `:if ($shouldRun="0") do={ ${stopState}; :return }`,
-    `:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,
+    `:if ($shouldRun="0") do={ ${[...stopPolicy,":return"].join("; ")} }`,
+    ...startPolicy,
     ':for attempt from=1 to=60 do={ :if ($sotaCfgManual=true) do={ :return }; :if ([/container/get $c running]) do={ :return }; :if ([/container/get $c stopped]) do={ :do { /container/start $c } on-error={} }; :delay 1s }'
   ].join("; ");
   const attach = (menu, args, selector) => {
@@ -327,10 +336,10 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       return add("/ip/dns/static",`${selector} type=FWD disabled=no address-list=${list}`);
     });
   }
-  const vars = {SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_AUTOSTART:boot?"1":"0"};
+  const vars = {SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_AUTOSTART:boot?"1":"0",...(!managed ? {SOTA_ROUTE_MODE:"interface"} : {})};
   const privateNets = ["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","224.0.0.0/4","240.0.0.0/4",...(!input.autoClients?[sourceIP]:[]),link.text];
   const directRules = new Set([...privateNets,...exclude]);
-  const routeCommands = [...destinations([...directRules],b),...destinations(include.filter(s=>!directRules.has(s)),a)];
+  const routeCommands = managed ? [...destinations([...directRules],b),...destinations(include.filter(s=>!directRules.has(s)),a)] : [];
   const install = [
     ...preflight,
     ...(!hwid ? [
@@ -339,21 +348,23 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       fail('$machine = ""', "Router identifier unavailable; enter a previously registered HWID")
     ] : []),
     add("/system/script",'name=sota-install-owner source=":return true" policy=read'),
-    `/container/envs/add list=${env} key=SOTA_LAN_CIDR value=${input.autoClients ? sourceIP : quote(sourceIP)}`,
+    `/container/envs/add list=${env} key=SOTA_LAN_CIDR value=${detect ? sourceIP : quote(sourceIP)}`,
     add("/disk",`type=tmpfs slot=${ram} tmpfs-max-size=32M`),
     `:for n from=1 to=30 do={ :if ([:len [/file/find where name="${ram}" and type="disk"]]>0) do={ :break }; :delay 1s }`,
     fail(found("/file",`name="${ram}" and type="disk"`)+" = 0","RAM disk did not mount"),
     add("/interface/bridge","name=sota-link"),add("/interface/veth",`name=sota-veth0 address=${peer}/30 gateway=${gateway}`),
     add("/interface/bridge/port","bridge=sota-link interface=sota-veth0"),add("/ip/address",`address=${gateway}/30 interface=sota-link`),
-    add("/ip/firewall/nat",`chain=srcnat src-address=${peer}/32 out-interface=${quote(wan)} action=masquerade`),
-    add("/routing/table",`fib name=${table}`),
-    add("/ip/route",`dst-address=0.0.0.0/0 gateway=${peer}@main routing-table=${table}`),
-    add("/ip/route",`blackhole dst-address=0.0.0.0/0 routing-table=${table} distance=254`),
-    ...(input.autoClients ? [add("/ip/firewall/address-list",`list=${b} address=${sourceIP}`)] : []),
-    add("/ip/firewall/mangle",`chain=sota-policy dst-address-list=${b} action=return`),
-    add("/ip/firewall/mangle",`chain=sota-policy ${mode==="list"?"dst-address-list="+a+" ":""}action=mark-routing new-routing-mark=${table} passthrough=no`),
-    attach("/ip/firewall/filter",`chain=forward in-interface=sota-link src-address=${sourceIP} action=drop`,'chain="forward" and dynamic=no'),
-    ...["in-interface","out-interface"].map(dir=>attach("/ip/firewall/filter",`chain=forward ${dir}=sota-link connection-state=established,related action=accept`,'chain="forward" and action=fasttrack-connection')),
+    ...(managed ? [
+      add("/ip/firewall/nat",`chain=srcnat src-address=${peer}/32 out-interface=${quote(wan)} action=masquerade`),
+      add("/routing/table",`fib name=${table}`),
+      add("/ip/route",`dst-address=0.0.0.0/0 gateway=${peer}@main routing-table=${table}`),
+      add("/ip/route",`blackhole dst-address=0.0.0.0/0 routing-table=${table} distance=254`),
+      ...(input.autoClients ? [add("/ip/firewall/address-list",`list=${b} address=${sourceIP}`)] : []),
+      add("/ip/firewall/mangle",`chain=sota-policy dst-address-list=${b} action=return`),
+      add("/ip/firewall/mangle",`chain=sota-policy ${mode==="list"?"dst-address-list="+a+" ":""}action=mark-routing new-routing-mark=${table} passthrough=no`),
+      attach("/ip/firewall/filter",`chain=forward in-interface=sota-link src-address=${sourceIP} action=drop`,'chain="forward" and dynamic=no'),
+      ...["in-interface","out-interface"].map(dir=>attach("/ip/firewall/filter",`chain=forward ${dir}=sota-link connection-state=established,related action=accept`,'chain="forward" and action=fasttrack-connection'))
+    ] : []),
     ...(!hwid ? [`/container/envs/add list=${env} key=SOTA_MACHINE_ID value=$machine`] : []),
     ...Object.entries(vars).map(([k,v])=>`/container/envs/add list=${env} key=${k} value=${quote(v)}`),
     ...(fromRelease ? [`/tool/fetch url=${quote(releaseURL)} dst-path="sota-work/sota-arm64.tar" check-certificate=yes http-max-redirect-count=5`] : []),
@@ -361,12 +372,13 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     getContainer,
     ':for n from=1 to=180 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }',
     fail('![/container/get $c stopped]',"Container import failed; inspect the image and remove the partial installation"),
-    ...(!server ? [stopState, ...(boot ? [startProcess] : [])] : boot ? [startProcess] : [stopState]),
+    ...(!server || !boot ? stopPolicy : []),
+    ...(boot ? [startProcess] : []),
     ...(fromRelease ? ['/file/remove [find where name="sota-work/sota-arm64.tar"]'] : !fromHub && input.consume ? [`/file/remove [find where name=${quote(image)}]`] : []),
     // Cached answers from before the FWD rules were installed do not populate
     // their address lists on RouterOS 7.24.6. Clear them before enabling policy.
     ...(hasDomain ? ["/ip/dns/cache/flush"] : []),
-    attach("/ip/firewall/mangle",`chain=prerouting in-interface=${quote(lan)} src-address=${sourceIP} src-address-list=!${pause} dst-address-type=!local connection-nat-state=!dstnat action=jump jump-target=sota-policy`, 'chain="prerouting" and dynamic=no'),
+    ...(managed ? [attach("/ip/firewall/mangle",`chain=prerouting in-interface=${quote(lan)} src-address=${sourceIP} src-address-list=!${pause} dst-address-type=!local connection-nat-state=!dstnat action=jump jump-target=sota-policy`, 'chain="prerouting" and dynamic=no')] : [`:put "VPN next hop: ${peer} (sota-link)"`]),
     add("/system/scheduler",`name=sota-on-boot start-time=startup interval=0 policy=read,write,test on-event=${quote(bootScript)}`),
     ':put "Sota installed"'
   ];
@@ -376,11 +388,11 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const cleanScripts = ':foreach action in={"check";"install";"start";"stop";"status";"servers";"reconfigure";"remove"} do={ :local file ("sota-" . $action . ".rsc"); :local id [/file/find where name=$file]; :local signature ("# Sota Gateway RouterOS v1 " . $action); :if ([:len $id]=1) do={ :if (([/file/get $id size] >= [:len $signature]) && (([/file/read file=$file offset=0 chunk-size=[:len $signature] as-value]->"data") = $signature)) do={ /file/remove $id } } }';
   const remove = [ownership,ownLayers,layerGuard,
     ...(input.legacyCleanup ? [fail('(!$ownLayers) && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+legacyLayers+'" or layer-dir="'+legacyLayers+'")]] > 0)', "Another container uses the legacy layer directory")] : []),manual,`/system/scheduler/remove ${owned}`,
-    `/ip/firewall/mangle/remove ${owned}`, startState,
+    `:if (${installedInterface} = 0) do={ /ip/firewall/mangle/remove ${owned}; ${startState} }`,
     getContainer,
     `:if ([:len $c]>0) do={ ${stopProcess}; :for n from=1 to=60 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }; /container/remove $c; :for n from=1 to=60 do={ :if ([:len [/container/find where name="sota-vpn"]]=0) do={ :break }; :delay 1s }; :if ([:len [/container/find where name="sota-vpn"]]>0) do={ :error "Container removal still in progress" } }`,
     ...["/ip/dns/static","/ip/firewall/address-list","/ip/route","/routing/table","/ip/firewall/filter","/ip/firewall/nat","/ip/address","/interface/bridge/port","/interface/veth","/interface/bridge"].map(menu=>`${menu}/remove ${owned}`),
-    ...([a,b].map(list=>`/ip/firewall/address-list/remove [find where list="${list}" and dynamic=yes]`)),
+    `:if (${installedInterface} = 0) do={ ${[a,b].map(list=>`/ip/firewall/address-list/remove [find where list="${list}" and dynamic=yes]`).join("; ")} }`,
     `/container/envs/remove [find where list="${env}"]`,
     `/disk/remove [find where slot="${ram}" and ${tag}]`,
     `:if ($ownLayers) do={ /file/remove [find where name="${layers}"]; :if ([:len [/file/find where name="${layers}"]]>0) do={ :error "Layer directory still present; retry Uninstall" } }`,
@@ -388,6 +400,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     cleanScripts, ":set sotaCfgManual", `/system/script/remove ${owned}`, ':put "Sota removed"'];
 
   function installScript() {
+    if (!managed) return block(install);
     const pos = install.findIndex(line=>line.startsWith("/ip/firewall/mangle/add"));
     if (routeCommands.join("\n").length < 32000) return block([...install.slice(0,pos), ...routeCommands, ...install.slice(pos)]);
     // RouterOS local variables only survive within their brace block.
@@ -400,10 +413,10 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     return blocks.join("");
   }
   const commands = {check:block(preflight),
-    start:block([ownership,...rememberMode("start"),getContainer,`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`,startProcess]),
-    stop:block([ownership,...rememberMode("stop"),getContainer,stopState,stopProcess]),
+    start:block([ownership,checkMode,...rememberMode("start"),getContainer,...startPolicy,startProcess]),
+    stop:block([ownership,checkMode,...rememberMode("stop"),getContainer,...stopPolicy,stopProcess]),
     status:block([ownership,getContainer,':put ("Container running: " . [/container/get $c running])',
-      `:put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0))`,
+      `:if (${installedInterface} > 0) do={ :local endpoint [:tostr [/interface/veth/get [find where name="sota-veth0"] address]]; :put ("VPN next hop: " . [:pick $endpoint 0 [:find $endpoint "/"]] . " (sota-link)") } else={ :put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0)) }`,
       ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota-ctl details" no-sh }']),
     remove:block(remove)};
   if (!checkOnly) {
@@ -434,6 +447,11 @@ function initConfigurator() {
     reconfigure:["Запустите в интерактивном терминале WinBox или SSH. Enter оставляет значение. Настройки подключения вступают в силу при следующем запуске контейнера.","Run in an interactive WinBox or SSH terminal. Enter keeps the current value. Connection changes apply on the next container start."],
     status:["Показывает состояние туннеля, загрузку и версию ядра. Для проверки выхода откройте сервис проверки IP на выбранном клиенте.","Shows tunnel state, engine download status and version. Check the exit IP from a selected LAN client."],
     remove:["Удаляет контейнер, его env, маршруты, правила DNS, RAM-диск и каталог слоёв установки 0.3.0. Скрипты этой версии со стандартными именами в корне Files также удаляются.","Removes the container, env, routing and DNS rules, RAM disk and the 0.3.0 installation’s layer directory. Also removes this version’s generated .rsc files under their original names in the Files root."]
+  };
+  const manualHints={
+    start:["Запускает контейнер для ваших маршрутов.","Starts the container for your own routes."],
+    stop:["Останавливает контейнер. Маршруты, которые вы добавили, останутся на роутере.","Stops the container. Routes you added stay on the router."],
+    remove:["Удаляет контейнер, его интерфейсы и служебные файлы. Удалите собственные маршруты через контейнер отдельно.","Removes the container, its interfaces and service files. Remove your own routes through the container separately."]
   };
   const catalog = new Map(JSON.parse($("preset-data").textContent));
   const names = {youtube:"YouTube",discord:"Discord",meta:"Meta",instagram:"Instagram",twitter:"Twitter / X",chatgpt:"ChatGPT",telegram:"Telegram"};
@@ -495,7 +513,8 @@ function initConfigurator() {
     const shown=large?script.slice(0,8000)+"\n…":script;
     $("preview").textContent=shown.replace(/( key=SOTA_ACCESS_KEY value=).*$/m,'$1"••••••••"');
     $("copy").disabled=$("download").disabled=!script;
-    $("instruction").textContent=hints[active][lang==="ru"?0:1];
+    const hint=$("mode").value==="interface" ? manualHints[active] || hints[active] : hints[active];
+    $("instruction").textContent=hint[lang==="ru"?0:1];
     if (["start","stop","status","servers","reconfigure","remove"].includes(active)) $("instruction").textContent+=" "+phrase("В терминале: ","In the terminal: ")+"/system/script/run sota-"+active;
     if (large) {
       $("copy").disabled=true;
@@ -504,8 +523,17 @@ function initConfigurator() {
     $("feedback").textContent="";
   }
   function update(full=false, selectTab=true) {
-    $("manualClientBox").hidden=$("autoClients").checked;
-    $("clients").disabled=$("autoClients").checked;
+    const manual=$("mode").value==="interface";
+    for (const id of ["autoClientBox","lanBox","wanBox","excludeBox","rulesHint"]) $(id).hidden=manual;
+    $("manualClientBox").hidden=$("clients").disabled=manual || $("autoClients").checked;
+    $("interfaceHint").hidden=!manual;
+    if (manual) {
+      const link=network($("link").value.trim());
+      const hop=link?.bits===30 ? address(link.first+2) : "…";
+      $("interfaceHint").textContent=phrase(
+        `Шлюз для ваших маршрутов — ${hop} через sota-link. Контейнеру нужен выход в интернет через действующие правила роутера.`,
+        `Use ${hop} on sota-link as the gateway for your routes. The container needs Internet access through the router's existing configuration.`);
+    }
     $("repositoryBox").hidden=$("imageSource").value!=="hub";
     $("archiveLink").hidden=$("imageSource").value!=="file";
     $("consumeBox").hidden=$("imageSource").value!=="file";

@@ -160,7 +160,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-arm qemu-efi-aarch64 python3-pexpect iproute2 iputils-ping unzip
           npm ci --prefix tools/ci --ignore-scripts --no-audit --no-fund
-      - name: Test the browser downloads with and without routing lists
+      - name: Test full, selective and interface-only installs
         shell: bash
         run: |
           set -euo pipefail
@@ -170,8 +170,8 @@ jobs:
           "${guest[@]}" sh mikrotik/lab-vm.sh up
           "${guest[@]}" /usr/bin/python3 mikrotik/router.py prepare
           echo '{"key":"ci-fixture","server":"","hwid":""}' |
-            SOTA_CHR_FIXTURE=1 SOTA_CHR_CONSUME=1 node tools/ci/mikrotik-chr-cases.mjs full combined |
-            "${guest[@]}" /usr/bin/python3 mikrotik/test_clean_install.py receive full combined
+            SOTA_CHR_FIXTURE=1 SOTA_CHR_CONSUME=1 node tools/ci/mikrotik-chr-cases.mjs full combined interface |
+            "${guest[@]}" /usr/bin/python3 mikrotik/test_clean_install.py receive full combined interface
           "${guest[@]}" /usr/bin/python3 mikrotik/test_chr_fixture.py dist/sota-routeros-arm64.tar
 
   pages:

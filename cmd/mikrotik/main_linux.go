@@ -257,14 +257,19 @@ func run(ctx context.Context) error {
 	if err = os.MkdirAll(stateDir, 0700); err != nil {
 		return err
 	}
-	if c.server < 0 && len(c.fixture) == 0 {
+	catalogOnly := c.server < 0 && len(c.fixture) == 0
+	// In interface-only mode an administrator can route traffic to the container
+	// before choosing a server. Keep those packets off its upstream default route.
+	if !catalogOnly || os.Getenv("SOTA_ROUTE_MODE") == "interface" {
+		if err = network(); err != nil {
+			return err
+		}
+	}
+	if catalogOnly {
 		writeState("status", "waiting-for-server")
 		writeState("core-status", "waiting-for-server")
 		<-ctx.Done()
 		return nil
-	}
-	if err = network(); err != nil {
-		return err
 	}
 	writeState("status", "checking-core")
 	candidate, err := waitForCore(ctx)

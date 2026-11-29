@@ -147,6 +147,23 @@ try {
   assert.ok(await run(byId("copy")+".disabled && !document.getElementById('download').disabled"));
   assert.equal(await run(byId("error")+".textContent"),"");
   assert.ok(await run(byId("instruction")+".textContent.includes('/import')"));
+  await set("mode","interface");
+  for (const id of ["includeBox","excludeBox","manualClientBox","autoClientBox","lanBox","wanBox"])
+    assert.ok(await run(byId(id)+".hidden"),id);
+  await set("clients","unused"); await set("lan",""); await set("wan","");
+  await set("exclude","irrelevant / invalid rule"); await set("link","172.28.14.4/30");
+  await run(byId("settings")+".requestSubmit()");
+  assert.equal(await run(byId("error")+".textContent"),"");
+  assert.ok(await run(byId("interfaceHint")+".textContent.includes('172.28.14.6')"));
+  await click("#copy");
+  const manual=await run("window.copiedScript");
+  for (const token of ["/ip/route/add","/routing/table/add","/routing/rule/add","/ip/firewall/nat/add",
+      "/ip/firewall/mangle/add","/ip/firewall/filter/add","/ip/firewall/address-list/add","/ip/dns/static/add","/ip/dns/cache/flush","Missing interface:"])
+    assert.ok(!manual.includes(token),token);
+  assert.match(manual,/key=SOTA_LAN_CIDR value="0\.0\.0\.0\/0"/);
+  assert.ok(manual.includes('key=SOTA_ROUTE_MODE value="interface"') && manual.includes('address=172.28.14.6/30'));
+  await set("clients","192.168.88.0/24"); await set("lan","bridge"); await set("wan","ether1");
+  await set("link","172.29.63.0/30"); await set("exclude","api.example.org"); await set("mode","list");
   for (const side of ["include","exclude"]) {
     await run("while(document.querySelector('#"+side+"Chosen button')) document.querySelector('#"+side+"Chosen button').click()");
   }

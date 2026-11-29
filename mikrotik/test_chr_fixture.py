@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from router import LAB, call, wait
-from test_clean_install import BOX, CASES, CLIENT_NS, empty, run_download, upload
+from test_clean_install import BOX, CASES, CLIENT_NS, empty, ns, run_download, upload
 
 
 def main(archive):
@@ -19,6 +19,51 @@ def main(archive):
     call("/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment=base-fasttrack")
     call('/file/add name=keep.txt type=file contents="baseline"')
     exercise(archive)
+    interface_only(archive)
+
+
+def interface_only(archive):
+    empty()
+    upload(archive, "sota-routeros-arm64.tar")
+    # These names can already belong to the administrator in manual routing mode.
+    for name in ("sota-paused", "sota-include", "sota-direct"):
+        call(f'/ip/firewall/address-list/add list={name} address=192.0.2.10 dynamic=yes')
+    menus = ["/routing/table", "/routing/rule", "/ip/firewall/mangle", "/ip/firewall/filter",
+             "/ip/firewall/nat", "/ip/firewall/address-list", "/ip/dns/static"]
+    def snapshot():
+        return [call(f':put [:tostr [{menu}/find]]') for menu in menus]
+    static_routes = ':put [:tostr [/ip/route/find where dynamic=no]]'
+    before, routes = snapshot(), call(static_routes)
+    run_download("interface", "check")
+    run_download("interface", "install")
+    try:
+        call("/system/script/run sota-start")
+        def in_container(command):
+            return call('/container/shell '+BOX+' cmd="'+command+'" no-sh')
+        wait(lambda: in_container("/sota status")=="waiting-for-server",120)
+        assert snapshot()==before and call(static_routes)==routes
+        assert "blackhole default" in in_container("/sbin/ip -4 route show table 21519")
+        assert "172.29.63.2" in call("/system/script/run sota-status")
+        # Make a deterministic endpoint inside the container. Only an explicit
+        # administrator route should send this client probe to the container.
+        probe = "198.18.0.77"
+        in_container("/sbin/ip -4 address add "+probe+"/32 dev lo")
+        call(f'/ip/route/add dst-address={probe}/32 gateway=172.29.63.2 comment=ci-manual-route')
+        ns("ping","-c","2","-W","3",probe)
+        call("/system/script/run sota-stop")
+        wait(lambda: call(":put [/container/get "+BOX+" stopped]")=="true",90)
+        call(':global sotaCfgManual; :set sotaCfgManual; :local boot [:parse [/system/scheduler/get [find where name="sota-on-boot"] on-event]]; $boot')
+        assert snapshot()==before
+    finally:
+        assert "Sota removed" in call("/system/script/run sota-remove",timeout=120)
+    assert snapshot()==before
+    assert call(':put [:len [/ip/route/find where comment="ci-manual-route"]]')=="1"
+    call('/ip/route/remove [find where comment="ci-manual-route"]')
+    assert call(static_routes)==routes
+    for name in ("sota-paused", "sota-include", "sota-direct"):
+        call(f'/ip/firewall/address-list/remove [find where list="{name}"]')
+    empty()
+    print("PASS interface-only: explicit LAN route to the container, lifecycle and user rules preserved",flush=True)
 
 
 def exercise(archive):

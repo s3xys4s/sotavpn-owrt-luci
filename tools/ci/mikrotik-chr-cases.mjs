@@ -19,6 +19,7 @@ try {
   const groups=[...new Set(services.map(id=>id.split("-")[0]))];
   const jobs = [
     {name:"full", mode:"all", boot:true, services:[]},
+    {name:"interface", mode:"interface", boot:true, services:[]},
     ...groups.map(service=>({name:"service-"+service, mode:"list", boot:true, services:services.filter(id=>id.split("-")[0]===service)})),
     {name:"combined", mode:"list", boot:false, services},
     ...["vless","hysteria2"].map(protocol=>({name:protocol,mode:"all",boot:true,services:[],protocol}))
@@ -38,7 +39,7 @@ try {
     },values);
     const fixture=process.env.SOTA_CHR_FIXTURE==="1";
     const presets=fixture && job.mode==="list" ? ["chatgpt-domains","telegram"] : job.services;
-    await page.locator("#autoClients").setChecked(job.name==="full");
+    if (job.mode!=="interface") await page.locator("#autoClients").setChecked(job.name==="full");
     await page.locator("#boot").setChecked(fixture ? false : job.boot);
     if(process.env.SOTA_CHR_CONSUME==="1" && job.name==="full")
       await page.locator("#consume").evaluate(el=>el.click());

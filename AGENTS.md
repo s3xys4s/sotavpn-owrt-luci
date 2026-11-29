@@ -34,6 +34,8 @@ The offline MikroTik generator lives in `docs/mikrotik-configurator.html`. GitHu
 
 For MikroTik management, keep the server catalog read-only and preserve the current tunnel while editing envs. Blank answers and cancelled changes must leave all envs intact. Verify these behaviors in an interactive CHR terminal. The one generated installer creates all six named RouterOS scripts. The two management sources in the optional offline ZIP must match the controls installed under System → Scripts. Check automatic LAN detection against one and multiple active subnets, plus manual /32 selection. Test running the installed Uninstall script, including cleanup of itself. Pages deploys the verified ARM64 OCI beside the generator so RouterOS can fetch it over HTTPS straight to tmpfs. Share machine-id normalization and hashing with OpenWrt in `internal/deviceid`. Keep existing explicit HWIDs during upgrades.
 
+For interface-only installs, compare RouterOS routes, routing tables, firewall and DNS to their baseline. Test forwarding to the container with an administrator-added route and verify that the route survives Stop and Uninstall. The connected /30 is created by RouterOS when the installer assigns the interface address.
+
 When changing MikroTik Start or Stop, exercise the startup scheduler after clearing RouterOS script globals while the guest is still running. Check both manual modes against the opposite boot default, then reboot and verify that the RAM override is gone. This reproduces a management-service restart observed with all routing presets installed.
 
 ## CI and publishing
