@@ -17,7 +17,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-	"unicode"
 
 	"sota-gateway/internal/core"
 	"sota-gateway/internal/deviceid"
@@ -27,6 +26,8 @@ import (
 
 const stateDir = "/dev/shm/sota"
 const table = "21519"
+const catalogServer int64 = -1
+const autoServer int64 = -2
 
 type config struct {
 	client   provider.Client
@@ -58,7 +59,7 @@ func subscription() (provider.Client, error) {
 }
 
 func environment() (config, error) {
-	c := config{server: -1, protocol: os.Getenv("SOTA_PROTOCOL")}
+	c := config{server: catalogServer, protocol: os.Getenv("SOTA_PROTOCOL")}
 	if c.protocol == "" {
 		c.protocol = profile.Auto
 	}
@@ -78,6 +79,10 @@ func environment() (config, error) {
 	raw := os.Getenv("SOTA_SERVER_ID")
 	if err != nil || raw == "" {
 		return c, err
+	}
+	if raw == "auto" {
+		c.server = autoServer
+		return c, nil
 	}
 	c.server, err = strconv.ParseInt(raw, 10, 64)
 	if err != nil || c.server < 0 {
@@ -148,7 +153,7 @@ func writeState(name, v string) {
 	_ = os.WriteFile(stateDir+"/"+name+".tmp", []byte(v+"\n"), 0600)
 	_ = os.Rename(stateDir+"/"+name+".tmp", stateDir+"/"+name)
 }
-func session(ctx context.Context, c config, executable string) error {
+func session(ctx context.Context, c config, executable string, tried map[int64]bool) error {
 	work, err := os.MkdirTemp(stateDir, "core-")
 	if err != nil {
 		return err
@@ -190,12 +195,22 @@ func session(ctx context.Context, c config, executable string) error {
 	}
 	data := c.fixture
 	if len(data) == 0 {
+		id := c.server
+		if id == autoServer {
+			id, err = automaticServer(ctx, c.client, tried)
+			if err != nil {
+				return err
+			}
+			tried[id] = true
+		}
+		writeState("server-id", strconv.FormatInt(id, 10))
+		defer os.Remove(stateDir + "/server-id")
 		defer func() {
 			end, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
 			_ = c.client.Disconnect(end)
 		}()
-		data, err = c.client.Connect(ctx, c.server, c.protocol)
+		data, err = c.client.Connect(ctx, id, c.protocol)
 		if err != nil {
 			return err
 		}
@@ -229,6 +244,7 @@ func session(ctx context.Context, c config, executable string) error {
 		return err
 	}
 	writeState("status", "connected")
+	clear(tried)
 	log.Print("tunnel ready")
 	for {
 		select {
@@ -257,7 +273,7 @@ func run(ctx context.Context) error {
 	if err = os.MkdirAll(stateDir, 0700); err != nil {
 		return err
 	}
-	catalogOnly := c.server < 0 && len(c.fixture) == 0
+	catalogOnly := c.server == catalogServer && len(c.fixture) == 0
 	// In interface-only mode an administrator can route traffic to the container
 	// before choosing a server. Keep those packets off its upstream default route.
 	if !catalogOnly || os.Getenv("SOTA_ROUTE_MODE") == "interface" {
@@ -281,10 +297,11 @@ func run(ctx context.Context) error {
 	}
 	defer os.Remove(candidate.Path)
 	delay := time.Second
+	tried := make(map[int64]bool)
 	for ctx.Err() == nil {
 		writeState("status", "connecting")
 		started := time.Now()
-		err = session(ctx, c, candidate.Path)
+		err = session(ctx, c, candidate.Path, tried)
 		writeState("status", "disconnected")
 		if ctx.Err() != nil {
 			break
@@ -317,6 +334,9 @@ func command(ctx context.Context, args []string) error {
 			}
 			fmt.Printf("%s: %s\n", name, strings.TrimSpace(string(b)))
 		}
+		if id, err := os.ReadFile(stateDir + "/server-id"); err == nil {
+			fmt.Printf("Selected server ID: %s", id)
+		}
 		if id, err := routerHWID(); err == nil {
 			fmt.Println("HWID:", id)
 		}
@@ -342,19 +362,11 @@ func command(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		clean := func(s string) string {
-			return strings.Map(func(r rune) rune {
-				if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
-					return -1
-				}
-				return r
-			}, s)
+		rtt := serverLatencies(ctx, rows, provider.MeasureGateway)
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		fmt.Println("ID\tCOUNTRY\tNAME")
-		for _, row := range rows {
-			fmt.Printf("%d\t%s\t%s\n", row.ID, clean(row.Country), clean(row.Name))
-		}
-		return nil
+		return printServers(os.Stdout, rows, rtt)
 	default:
 		return errors.New("unknown /sota command")
 	}

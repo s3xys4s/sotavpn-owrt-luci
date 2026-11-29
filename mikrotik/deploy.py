@@ -58,7 +58,9 @@ def configuration():
     if bool(env.get("SOTA_ACCESS_KEY"))==bool(env.get("SOTA_PROFILE_JSON")): raise ValueError("supply either a subscription or an encrypted test profile")
     if env.get("SOTA_PROTOCOL","auto") not in ("auto","vless","hysteria2"): raise ValueError("unsupported SOTA_PROTOCOL")
     if env.get("SOTA_ACCESS_KEY"):
-        if not env.get("SOTA_SERVER_ID","").isdigit(): raise ValueError("set SOTA_SERVER_ID")
+        server = env.get("SOTA_SERVER_ID", "")
+        if server != "auto" and not re.fullmatch(r"0|[1-9][0-9]{0,18}", server):
+            raise ValueError("set SOTA_SERVER_ID to auto or a numeric ID")
         if not env.get("SOTA_HWID") and not env.get("SOTA_MACHINE_ID"):
             legacy = LAB / "hwid"
             if legacy.exists():
@@ -67,7 +69,7 @@ def configuration():
                 env["SOTA_MACHINE_ID"] = call(":put [/system/license/get system-id]")
                 if not env["SOTA_MACHINE_ID"]: raise ValueError("CHR system ID unavailable")
         if env.get("SOTA_HWID") and not re.fullmatch(r"[0-9a-fA-F]{64}",env["SOTA_HWID"]): raise ValueError("invalid HWID")
-        if int(env["SOTA_SERVER_ID"]) >= 2**63: raise ValueError("server ID out of range")
+        if server != "auto" and int(server) >= 2**63: raise ValueError("server ID out of range")
     for value in env.values(): ros_string(value)
     env["SOTA_LAN_CIDR"]=CLIENT+"/32"
     return env

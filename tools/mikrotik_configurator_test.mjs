@@ -77,7 +77,7 @@ try {
       assert.ok(await run(examples+".open"));
       await click("#reconfigureExamples details summary");
       const text = await run(examples+".innerText");
-      assert.ok(text.includes("/system/script/run sota-reconfigure") && text.includes("3 -> 8"));
+      assert.ok(text.includes("/system/script/run sota-reconfigure") && text.includes("3 -> auto"));
       assert.ok(text.includes("SOTA_PROTOCOL: auto -> vless"));
       for (const output of ["Save changes? [y/N]","Saved. Connection settings apply on the next container start.","No changes"])
         assert.ok(text.includes(output) && script.includes(output));
@@ -124,6 +124,12 @@ try {
   assert.ok(rsc.includes("key=SOTA_MACHINE_ID value=$machine") && !rsc.includes("key=SOTA_HWID value="));
   await set("server",""); await run(byId("settings")+".requestSubmit()");
   assert.ok((await run(byId("preview")+".textContent")).includes('key=SOTA_SERVER_ID value=""'));
+  await set("server","auto"); await run(byId("settings")+".requestSubmit()");
+  assert.ok((await run(byId("preview")+".textContent")).includes('key=SOTA_SERVER_ID value="auto"'));
+  for (const invalid of ["automatic","-2","9223372036854775808"]) {
+    await set("server",invalid); await run(byId("settings")+".requestSubmit()");
+    assert.ok(await run("document.querySelector('[data-tab=install]').disabled"));
+  }
   await set("server","42"); await set("hwid","a".repeat(64)); await run(byId("settings")+".requestSubmit()");
   assert.ok((await run(byId("preview")+".textContent")).includes('key=SOTA_HWID value="'+"a".repeat(64)+'"'));
   assert.ok(!rsc.includes("Upload the ARM64 .tar"));

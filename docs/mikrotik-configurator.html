@@ -32,9 +32,9 @@ a{color:var(--green)}
 <div class="layout"><form class="panel" id="settings" autocomplete="off" novalidate>
 <section class="part"><h2 data-en="Connection">Подключение</h2>
 <div class="grid"><label class="wide"><span data-en="Subscription key">Ключ подписки</span><input id="key" type="password" spellcheck="false" maxlength="256" autocomplete="off"></label>
-<label><span data-en="Server ID">ID сервера</span><input id="server" inputmode="numeric" placeholder="ID" maxlength="19"></label>
+<label><span data-en="Server ID">ID сервера</span><input id="server" list="serverModes" placeholder="auto / ID" maxlength="19"><datalist id="serverModes"><option value="auto"></option></datalist></label>
 <label><span data-en="Transport">Транспорт</span><select id="protocol"><option value="auto" data-en="Automatic">Авто</option><option value="vless">VLESS</option><option value="hysteria2">Hysteria2</option></select></label>
-<p class="wide hint" data-en="Leave the ID empty to install first and list the available servers. LAN traffic will use the normal WAN until you select a server.">Можно оставить ID пустым. После установки скрипт «Серверы» покажет доступные ID. До выбора сервера трафик клиентов пойдёт через обычный WAN.</p>
+<p class="wide hint" data-en="Enter auto to choose a recommended server by latency, a numeric ID to pin one, or leave empty to browse the catalog over WAN.">Введите auto для выбора рекомендованного сервера по задержке или числовой ID для подключения к конкретному серверу. Оставьте поле пустым для просмотра каталога через WAN.</p>
 <label class="wide tick"><input id="boot" type="checkbox" checked><span data-en="Start VPN when the router boots">Запускать VPN при загрузке роутера</span></label></div></section>
 <section class="part"><h2 data-en="Routing">Маршрутизация</h2><div class="grid">
 <label class="wide"><span data-en="Routing mode">Режим маршрутизации</span><select id="mode"><option value="all" data-en="All Internet IPv4 traffic">Весь IPv4-трафик в интернет</option><option value="list" data-en="Only listed destinations">Только указанные назначения</option><option value="interface" data-en="Interface only (manual routing)">Только интерфейс (ручная маршрутизация)</option></select></label>
@@ -71,8 +71,8 @@ a{color:var(--green)}
 <p data-en="Install creates all six commands under System → Scripts. To edit the settings, run this command in New Terminal.">Установщик создаёт все шесть команд в System → Scripts. Для перенастройки выполните в New Terminal команду ниже.</p>
 <pre class="command"><code>/system/script/run sota-reconfigure</code></pre>
 <h4 data-en="Change only the server">Поменять только сервер</h4>
-<p><span data-en="Find an ID with Server IDs. For example, enter 8 at the server prompt. For protocol and boot mode, press">Узнайте ID во вкладке «Серверы». Например, введите 8 в поле сервера. Для протокола и автозапуска нажмите</span> <kbd>Enter</kbd><span data-en=". At the save prompt, enter y.">. При запросе сохранения введите y.</span></p>
-<pre><samp>SOTA_SERVER_ID: 3 -&gt; 8
+<p><span data-en="At the server prompt enter auto for automatic selection or a numeric ID from Server IDs. To keep protocol and boot settings, press">В поле сервера введите auto для автоматического выбора или числовой ID из вкладки «Серверы». Чтобы сохранить протокол и автозапуск, нажмите</span> <kbd>Enter</kbd><span data-en=". At the save prompt, enter y.">. При запросе сохранения введите y.</span></p>
+<pre><samp>SOTA_SERVER_ID: 3 -&gt; auto
 Save changes? [y/N] <b>y</b>
 Saved. Connection settings apply on the next container start.</samp></pre>
 <details class="tight"><summary data-en="Change only the protocol">Поменять только протокол</summary>
@@ -100,7 +100,7 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
 :local envList "sota-vpn-env"
 :if ([:len [/container/find where name="sota-vpn" and comment="sota-configurator-v1"]] != 1) do={ :error "Sota configurator installation required" }
 :local keys {"SOTA_SERVER_ID";"SOTA_PROTOCOL";"SOTA_AUTOSTART"}
-:local labels {"SOTA_SERVER_ID"="Server ID";"SOTA_PROTOCOL"="Protocol (auto/vless/hysteria2)";"SOTA_AUTOSTART"="Start on boot (0/1)"}
+:local labels {"SOTA_SERVER_ID"="Server ID (auto/number)";"SOTA_PROTOCOL"="Protocol (auto/vless/hysteria2)";"SOTA_AUTOSTART"="Start on boot (0/1)"}
 :local before [:toarray ""]
 :local changed [:toarray ""]
 :put "Enter keeps the current value. Use the Servers script to look up an ID."
@@ -111,9 +111,9 @@ Saved. Connection settings apply on the next container start.</samp></pre></deta
     :set ($before->$k) $old
     :local answer [:tostr [/terminal/ask prompt=(($labels->$k) . " [" . $old . "]")]]
     :if (([:len $answer] > 0) && ($answer != $old)) do={
-        :if ($k = "SOTA_SERVER_ID") do={
+        :if (($k = "SOTA_SERVER_ID") && ($answer != "auto")) do={
             :local n [:tonum $answer]
-            :if (([:typeof $n] != "num") || ($n < 0) || ([:tostr $n] != $answer)) do={ :error "Enter a non-negative decimal server ID" }
+            :if (([:typeof $n] != "num") || ($n < 0) || ([:tostr $n] != $answer)) do={ :error "Enter auto or a non-negative decimal server ID" }
         }
         :if (($k = "SOTA_PROTOCOL") && ($answer != "auto") && ($answer != "vless") && ($answer != "hysteria2")) do={ :error "Expected auto, vless or hysteria2" }
         :if (($k = "SOTA_AUTOSTART") && ($answer != "0") && ($answer != "1")) do={ :error "Expected 0 or 1" }
@@ -229,7 +229,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const include = mode === "list" ? parseRules(input.include) : [], exclude = managed ? parseRules(input.exclude) : [];
   if (!checkOnly) {
     requireValue(/^[\x21-\x7e]{1,256}$/.test(key), "Введите ключ подписки Sota.", "Enter the Sota subscription key.");
-    requireValue(!server || (/^(0|[1-9]\d{0,18})$/.test(server) && BigInt(server) <= 9223372036854775807n), "Нужен числовой ID сервера Sota.", "Enter a numeric Sota server ID.");
+    requireValue(!server || server === "auto" || (/^(0|[1-9]\d{0,18})$/.test(server) && BigInt(server) <= 9223372036854775807n), "Введите auto или числовой ID сервера Sota.", "Enter auto or a numeric Sota server ID.");
     requireValue(!hwid || /^[0-9a-f]{64}$/i.test(hwid), "HWID должен содержать 64 hex-символа.", "HWID must be 64 hexadecimal characters.");
     requireValue(["auto","vless","hysteria2"].includes(protocol), "Проверьте транспорт.", "Check the transport.");
     requireValue(mode !== "list" || include.length, "Добавьте хотя бы одно назначение для VPN.", "Add at least one VPN destination.");
@@ -443,7 +443,7 @@ function initConfigurator() {
     install:["Выполните этот скрипт один раз. Он создаст команды в System → Scripts. Копия и скачанный файл содержат ключ подписки.","Run this script once. It creates the service controls under System → Scripts. The copied and downloaded script contains your subscription key."],
     start:["Новые соединения выбранных клиентов пойдут по правилам VPN.","New connections from the selected clients follow the VPN rules."],
     stop:["Возвращает клиентам обычный WAN до следующей загрузки.","Restores ordinary WAN for these clients until the next boot."],
-    servers:["Запросит актуальные ID и названия серверов для ключа установленного контейнера. При пустом ID контейнер можно запустить для просмотра каталога.","Reads the live catalog for the installed subscription. Start the container with an empty server ID for catalog-only use."],
+    servers:["Показывает ID серверов, рекомендации Sota и задержку с роутера. ICMP — пинг, TCP — время подключения к порту 443, прочерк — замер недоступен.","Shows server IDs, Sota recommendations and latency from the router. ICMP is ping, TCP measures a connection to port 443, and a dash means no measurement."],
     reconfigure:["Запустите в интерактивном терминале WinBox или SSH. Enter оставляет значение. Настройки подключения вступают в силу при следующем запуске контейнера.","Run in an interactive WinBox or SSH terminal. Enter keeps the current value. Connection changes apply on the next container start."],
     status:["Показывает состояние туннеля, загрузку и версию ядра. Для проверки выхода откройте сервис проверки IP на выбранном клиенте.","Shows tunnel state, engine download status and version. Check the exit IP from a selected LAN client."],
     remove:["Удаляет контейнер, его env, маршруты, правила DNS, RAM-диск и каталог слоёв установки 0.3.0. Скрипты этой версии со стандартными именами в корне Files также удаляются.","Removes the container, env, routing and DNS rules, RAM disk and the 0.3.0 installation’s layer directory. Also removes this version’s generated .rsc files under their original names in the Files root."]

@@ -10,10 +10,11 @@ import (
 var carrierNAT = netip.MustParsePrefix("100.64.0.0/10")
 
 type Location struct {
-	Gateways []netip.Addr `json:"-"`
-	ID       int64        `json:"id"`
-	Name     string       `json:"name"`
-	Country  string       `json:"shortname"`
+	Recommended bool         `json:"is_best,omitempty"`
+	Gateways    []netip.Addr `json:"-"`
+	ID          int64        `json:"id"`
+	Name        string       `json:"name"`
+	Country     string       `json:"shortname"`
 }
 
 func (c Client) Locations(ctx context.Context) ([]Location, error) {

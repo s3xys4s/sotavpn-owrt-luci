@@ -18,7 +18,7 @@ Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/), ent
 
 Choose **Interface only** to manage IPv4 routes yourself. The configurator shows the container IP to use as your gateway. [Manual routing on MikroTik](mikrotik/README.en.md#interface-only)
 
-The **Server IDs** script reads the live subscription catalog. You can install with an empty server ID and keep clients on WAN while you choose. **Settings** prompts for the ID, protocol and startup mode. Enter keeps the displayed value. Connection changes take effect on the next container start.
+Set **Server ID** to `auto` to choose a recommended server by latency, or enter a numeric ID to pin it. **Server IDs** shows the live catalog with latency measured from the router. You can install with an empty server ID and keep clients on WAN while you choose. **Settings** prompts for the ID, protocol and startup mode. Enter keeps the displayed value. Connection changes take effect on the next container start.
 
 ## Install on OpenWrt
 

@@ -30,7 +30,7 @@ def build():
         files = {"sota":(binary.read_bytes(),0o755),
                  "etc/ssl/certs/ca-certificates.crt":(b"".join(p.read_bytes().rstrip()+b"\n" for p in certs),0o444),
                  "etc/resolv.conf":(b"",0o644), "etc/passwd":(b"root:x:0:0:root:/:/sota\n",0o644)}
-        for name in ("/sbin/ip","/usr/sbin/nft"):
+        for name in ("/sbin/ip","/usr/sbin/nft","/usr/bin/ping"):
             files[name[1:]] = (Path(name).read_bytes(),0o755)
             deps = subprocess.check_output(["ldd", name], text=True)
             if "not found" in deps: raise ValueError("missing native dependency of "+name)

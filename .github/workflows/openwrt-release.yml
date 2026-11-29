@@ -125,7 +125,7 @@ jobs:
       - name: Build and verify the engine-free OCI archive
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends iproute2 nftables ca-certificates skopeo
+          sudo apt-get install -y --no-install-recommends iproute2 iputils-ping nftables ca-certificates skopeo
           go test -race ./cmd/mikrotik ./internal/...
           make package
           cd build/mikrotik

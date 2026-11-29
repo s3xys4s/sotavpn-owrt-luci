@@ -21,6 +21,18 @@ func TestEnvironment(t *testing.T) {
 	if err != nil || c.server != 7 || c.protocol != "auto" || c.client.HWID != "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" {
 		t.Fatal("invalid defaults", err)
 	}
+	for raw, want := range map[string]int64{"auto": autoServer, "0": 0, "": catalogServer} {
+		t.Setenv("SOTA_SERVER_ID", raw)
+		if cfg, err := environment(); err != nil || cfg.server != want {
+			t.Fatalf("server %q: got %d, %v", raw, cfg.server, err)
+		}
+	}
+	for _, invalid := range []string{"-2", "automatic", "9223372036854775808"} {
+		t.Setenv("SOTA_SERVER_ID", invalid)
+		if _, err := environment(); err == nil {
+			t.Fatalf("accepted invalid ID %q", invalid)
+		}
+	}
 	t.Setenv("SOTA_PROFILE_JSON", `{"outbounds":[{"type":"shadowsocks","tag":"proxy","server":"127.0.0.1","server_port":10001,"method":"aes-256-gcm","password":"fixture"}]}`)
 	if _, err = environment(); err == nil {
 		t.Fatal("allowed two provisioning modes")

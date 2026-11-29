@@ -2,23 +2,16 @@ package main
 
 import (
 	"context"
-	"net"
 	"net/netip"
-	"os/exec"
-	"regexp"
 	"slices"
-	"strconv"
+	"sota-gateway/internal/provider"
 	"sync"
 	"time"
 )
 
 const serverPingTTL = 5 * time.Minute
-const maxPingTargets = 512
 
-type gatewayPing struct {
-	MS     int64  `json:"ms"`
-	Method string `json:"method"`
-}
+type gatewayPing = provider.GatewayPing
 
 type pingSample struct {
 	value   *gatewayPing
@@ -37,60 +30,15 @@ type serverPingReport struct {
 	Servers map[int64]*gatewayPing `json:"servers"`
 }
 
-var pingTime = regexp.MustCompile(`\btime[=<]([0-9]+(?:\.[0-9]+)?)\s*ms\b`)
-
 func measureGateway(addr netip.Addr) *gatewayPing {
-	ctx, cancel := context.WithTimeout(context.Background(), 1500*time.Millisecond)
-	cmd := exec.CommandContext(ctx, "ping", "-n", "-c", "1", "-W", "1", addr.String())
-	cmd.Env = []string{"LC_ALL=C", "PATH=/usr/sbin:/usr/bin:/sbin:/bin"}
-	output, err := cmd.Output()
-	cancel()
-	if err == nil {
-		if match := pingTime.FindSubmatch(output); match != nil {
-			if ms, err := strconv.ParseFloat(string(match[1]), 64); err == nil {
-				return &gatewayPing{MS: max(1, int64(ms+0.5)), Method: "icmp"}
-			}
-		}
-	}
-	start := time.Now()
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(addr.String(), "443"), 1500*time.Millisecond)
-	if err != nil {
-		return nil
-	}
-	elapsed := time.Since(start).Round(time.Millisecond)
-	conn.Close()
-	return &gatewayPing{MS: max(1, elapsed.Milliseconds()), Method: "tcp"}
-}
-
-// Prioritize one address per visible option before probing additional gateways
-// in a region. A provider address shared by several options is probed once.
-func gatewayTargets(servers []location) ([]netip.Addr, map[netip.Addr]bool) {
-	var targets []netip.Addr
-	seen := make(map[netip.Addr]bool)
-	add := func(addr netip.Addr) {
-		if !seen[addr] && len(targets) < maxPingTargets {
-			seen[addr] = true
-			targets = append(targets, addr)
-		}
-	}
-	for _, s := range servers {
-		if len(s.Gateways) > 0 {
-			add(s.Gateways[0])
-		}
-	}
-	for _, s := range servers {
-		for _, addr := range s.Gateways {
-			add(addr)
-		}
-	}
-	return targets, seen
+	return provider.MeasureGateway(context.Background(), addr)
 }
 
 func (p *serverPingCache) snapshot(servers []location, probe func(netip.Addr) *gatewayPing) serverPingReport {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	now := time.Now()
-	targets, allowed := gatewayTargets(servers)
+	targets, allowed := provider.GatewayTargets(servers)
 	if p.samples == nil {
 		p.samples = make(map[netip.Addr]pingSample)
 	}
@@ -119,7 +67,7 @@ func (p *serverPingCache) snapshot(servers []location, probe func(netip.Addr) *g
 				pending = true
 				continue
 			}
-			if v := sample.value; v != nil && (best == nil || v.MS < best.MS || v.MS == best.MS && v.Method == "icmp") {
+			if v := sample.value; v.FasterThan(best) {
 				best = v
 			}
 		}
@@ -131,25 +79,12 @@ func (p *serverPingCache) snapshot(servers []location, probe func(netip.Addr) *g
 }
 
 func (p *serverPingCache) measure(targets []netip.Addr, probe func(netip.Addr) *gatewayPing) {
-	jobs := make(chan netip.Addr)
-	var wg sync.WaitGroup
-	for range min(8, len(targets)) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for addr := range jobs {
-				result := probe(addr)
-				p.mu.Lock()
-				p.samples[addr] = pingSample{value: result, expires: time.Now().Add(serverPingTTL)}
-				p.mu.Unlock()
-			}
-		}()
-	}
-	for _, addr := range targets {
-		jobs <- addr
-	}
-	close(jobs)
-	wg.Wait()
+	provider.ProbeTargets(context.Background(), targets, func(addr netip.Addr) {
+		result := probe(addr)
+		p.mu.Lock()
+		p.samples[addr] = pingSample{value: result, expires: time.Now().Add(serverPingTTL)}
+		p.mu.Unlock()
+	})
 	p.mu.Lock()
 	p.running = false
 	p.mu.Unlock()

@@ -18,6 +18,8 @@ RouterOS creates a connected /30 when it assigns the interface address. You mana
 
 ### Find server IDs and edit settings
 
+Enter `auto` in **Server ID** to select a location at connection time, or a numeric ID to pin a location. Automatic mode chooses the Sota-recommended location with the lowest measured latency. If none of the recommended locations replies, it chooses the fastest responder from the rest. If there are no measurements, it tries recommended IDs first. A connection failure advances to another location. Run `sota-status` to see the selected ID.
+
 With the configurator you can install with an empty Server ID. Start the container to enter catalog-only mode. LAN uses ordinary WAN and the VPN engine stays unloaded. Run the installed controls from WinBox **New Terminal**.
 
 ```routeros
@@ -25,7 +27,7 @@ With the configurator you can install with an empty Server ID. Start the contain
 /system/script/run sota-reconfigure
 ```
 
-The first script prints the live subscription catalog with ID, country and name. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`) and boot setting (`0` or `1`). Enter keeps each value. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**. The subscription key is edited there.
+The first script prints the live subscription catalog with ID, country, name, provider recommendation and the lowest measured latency to each location’s gateways. `ICMP` means ping, `TCP` is the time to connect to port 443 when ICMP does not reply, and a dash means no measurement. It also works while a tunnel is connected. The second asks for server ID, protocol (`auto`, `vless`, `hysteria2`) and boot setting (`0` or `1`). Enter keeps each value. Review the changes and enter `y` to save. To apply connection changes, use the existing Stop and Start controls when ready. You can also edit the `sota-vpn-env` list under **Container → Envs**. The subscription key is edited there.
 
 Start and Stop record your current choice on the RouterOS RAM disk. If RouterOS restarts its management services and reruns the startup script, it restores that choice. Rebooting the router clears the RAM disk and applies `SOTA_AUTOSTART` again.
 
@@ -51,7 +53,7 @@ The OCI image ships the supervisor, system networking utilities, libraries and C
 
 ## Run the development lab
 
-Build on native ARM64 or x86-64 Linux using Go 1.23+, Python 3.9+, make, iproute2, nftables and the distribution Mozilla CA certificates. For the lab install KVM/QEMU, python3-pexpect, OpenSSH, curl, unzip and util-linux. ARM64 needs the AArch64 EFI firmware (Debian/Ubuntu: qemu-efi-aarch64), x86-64 uses the default QEMU PC firmware. If ARM firmware is installed outside the distribution path, pass `CHR_EFI=/path/to/QEMU_EFI.fd` using `sudo env` when running `make lab-up`. The ARM64 image and data path have been exercised on CHR. Hardware performance and flash writes require a physical device.
+Build on native ARM64 or x86-64 Linux using Go 1.23+, Python 3.9+, make, iproute2, iputils-ping, nftables and the distribution Mozilla CA certificates. For the lab install KVM/QEMU, python3-pexpect, OpenSSH, curl, unzip and util-linux. ARM64 needs the AArch64 EFI firmware (Debian/Ubuntu: qemu-efi-aarch64), x86-64 uses the default QEMU PC firmware. If ARM firmware is installed outside the distribution path, pass `CHR_EFI=/path/to/QEMU_EFI.fd` using `sudo env` when running `make lab-up`. The ARM64 image and data path have been exercised on CHR. Hardware performance and flash writes require a physical device.
 
 ```sh
 make build
@@ -61,7 +63,7 @@ chmod 600 ~/sota-lab.json
 ```
 
 ```json
-{"SOTA_ACCESS_KEY":"<subscription key>","SOTA_SERVER_ID":"<numeric server ID>","SOTA_PROTOCOL":"auto","SOTA_AUTOSTART":"1"}
+{"SOTA_ACCESS_KEY":"<subscription key>","SOTA_SERVER_ID":"auto","SOTA_PROTOCOL":"auto","SOTA_AUTOSTART":"1"}
 ```
 
 ```sh
