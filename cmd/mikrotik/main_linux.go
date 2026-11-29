@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"sota-gateway/internal/core"
+	"sota-gateway/internal/coreupdate"
 	"sota-gateway/internal/deviceid"
 	"sota-gateway/internal/profile"
 	"sota-gateway/internal/provider"
@@ -153,7 +154,7 @@ func writeState(name, v string) {
 	_ = os.WriteFile(stateDir+"/"+name+".tmp", []byte(v+"\n"), 0600)
 	_ = os.Rename(stateDir+"/"+name+".tmp", stateDir+"/"+name)
 }
-func session(ctx context.Context, c config, executable string, tried map[int64]bool) error {
+func session(ctx context.Context, c config, executable string, tried map[int64]bool, ready func()) error {
 	work, err := os.MkdirTemp(stateDir, "core-")
 	if err != nil {
 		return err
@@ -244,6 +245,7 @@ func session(ctx context.Context, c config, executable string, tried map[int64]b
 		return err
 	}
 	writeState("status", "connected")
+	ready()
 	clear(tried)
 	log.Print("tunnel ready")
 	for {
@@ -295,24 +297,19 @@ func run(ctx context.Context) error {
 		}
 		return err
 	}
-	defer os.Remove(candidate.Path)
-	delay := time.Second
 	tried := make(map[int64]bool)
-	for ctx.Err() == nil {
+	connect := func(ctx context.Context, path string, ready func()) error {
 		writeState("status", "connecting")
-		started := time.Now()
-		err = session(ctx, c, candidate.Path, tried)
+		err := session(ctx, c, path, tried, ready)
 		writeState("status", "disconnected")
-		if ctx.Err() != nil {
-			break
-		}
-		log.Printf("reconnecting: %v", err)
-		if time.Since(started) > time.Minute {
-			delay = time.Second
-		}
-		_ = sleep(ctx, delay)
-		delay = min(30*time.Second, delay*2)
+		return err
 	}
+	check := func(ctx context.Context, installed coreupdate.Release) (coreupdate.Prepared, error) {
+		return prepareRAMCore(ctx, updateMount, installed)
+	}
+	daily := time.NewTicker(24 * time.Hour)
+	defer daily.Stop()
+	superviseCore(ctx, candidate, daily.C, check, connect, writeState)
 	return nil
 }
 func command(ctx context.Context, args []string) error {
@@ -333,6 +330,9 @@ func command(ctx context.Context, args []string) error {
 				return err
 			}
 			fmt.Printf("%s: %s\n", name, strings.TrimSpace(string(b)))
+		}
+		if b, err := os.ReadFile(stateDir + "/core-update"); err == nil {
+			fmt.Printf("core-update: %s", b)
 		}
 		if id, err := os.ReadFile(stateDir + "/server-id"); err == nil {
 			fmt.Printf("Selected server ID: %s", id)

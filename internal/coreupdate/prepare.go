@@ -171,11 +171,12 @@ type Prepared struct {
 
 // Prepare downloads into scratch and stages the verified executable on the destination filesystem.
 func Prepare(ctx context.Context, executable, dest, scratch string) (Prepared, error) {
-	return arm64.prepare(ctx, executable, dest, scratch)
+	return arm64.prepare(ctx, executable, dest, scratch, Release{})
 }
 
-// Fetch prepares a fresh executable for a stateless container on its native architecture.
-func Fetch(ctx context.Context, arch, dir string) (Prepared, error) {
+// Fetch checks the native container release against its last verified in-memory
+// release (zero on cold start). An empty result path means the binary is current.
+func Fetch(ctx context.Context, arch, dir string, installed Release) (Prepared, error) {
 	src := arm64
 	switch arch {
 	case "arm64":
@@ -184,10 +185,10 @@ func Fetch(ctx context.Context, arch, dir string) (Prepared, error) {
 	default:
 		return Prepared{}, errors.New("unsupported engine architecture")
 	}
-	return src.prepare(ctx, "", dir, dir)
+	return src.prepare(ctx, "", dir, dir, installed)
 }
 
-func (src source) prepare(ctx context.Context, executable, dest, scratch string) (result Prepared, err error) {
+func (src source) prepare(ctx context.Context, executable, dest, scratch string, installed Release) (result Prepared, err error) {
 	metadata, cancel := context.WithTimeout(ctx, 15*time.Second)
 	c, err := src.siteRelease(metadata)
 	cancel()
@@ -198,8 +199,7 @@ func (src source) prepare(ctx context.Context, executable, dest, scratch string)
 	if err != nil {
 		return Prepared{}, err
 	}
-	var installed Release
-	var old, installedMD5 string
+	old, installedMD5 := installed.CoreHash, installed.CoreMD5
 	if executable != "" {
 		old, installedMD5, err = fileDigests(executable)
 		if err != nil {

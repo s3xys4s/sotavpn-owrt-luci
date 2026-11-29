@@ -33,13 +33,44 @@ func TestColdBootPackage(t *testing.T) {
 		return w.Result(), nil
 	})}
 	dir := t.TempDir()
-	result, err := Fetch(context.Background(), runtime.GOARCH, dir)
+	result, err := Fetch(context.Background(), runtime.GOARCH, dir, Release{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	files, err := os.ReadDir(dir)
 	if err != nil || len(files) != 1 || filepath.Join(dir, files[0].Name()) != result.Path || result.Release.Runtime == "" {
 		t.Fatal("only the verified executable should survive", files, err)
+	}
+	// Exercise the periodic path against the very same official package.
+	checked, err := Fetch(context.Background(), runtime.GOARCH, dir, result.Release)
+	if err != nil || checked.Path != "" || checked.Release.CoreHash != result.Release.CoreHash {
+		t.Fatal("warm check did not reuse the verified binary", checked, err)
+	}
+}
+
+func TestRAMRefreshReadsOnlyMetadata(t *testing.T) {
+	installed := Release{Build: 2300, Version: "1.10.0+2300", Runtime: "fixture", CoreMD5: strings.Repeat("a", 32), CoreHash: strings.Repeat("b", 64)}
+	saved := updateClient
+	t.Cleanup(func() { updateClient = saved })
+	for _, version := range []string{installed.Version, "1.10.0+2301", "1.10.0+2299"} {
+		header := siteHeader(t, "arm64", version)
+		calls := 0
+		updateClient = &http.Client{Transport: fixtureUpdateTransport(func(r *http.Request) (*http.Response, error) {
+			calls++
+			if r.Header.Get("Range") != "bytes=0-262143" {
+				t.Fatal("warm check fetched the full package")
+			}
+			w := httptest.NewRecorder()
+			w.Write(header)
+			return w.Result(), nil
+		})}
+		result, err := Fetch(context.Background(), "arm64", t.TempDir(), installed)
+		if calls != 1 || result.Path != "" || (err != nil) != (version == "1.10.0+2299") {
+			t.Fatalf("%s: %d requests, result %+v, error %v", version, calls, result, err)
+		}
+		if err == nil && (result.Release.Version != version || result.Release.CoreHash != installed.CoreHash) {
+			t.Fatal("lost verified engine identity", result.Release)
+		}
 	}
 }
 
@@ -54,7 +85,7 @@ func TestColdBootRejectsCorruptPackage(t *testing.T) {
 		return w.Result(), nil
 	})}
 	dir := t.TempDir()
-	if _, err := Fetch(context.Background(), "arm64", dir); err == nil {
+	if _, err := Fetch(context.Background(), "arm64", dir, Release{}); err == nil {
 		t.Fatal("accepted incomplete Debian package")
 	}
 	files, err := os.ReadDir(dir)
