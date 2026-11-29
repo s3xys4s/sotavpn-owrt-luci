@@ -61,14 +61,21 @@ EOF
 
 start_service() {
 	umask 077
-	mkdir -p /etc/sota /var/run/sota/core
+	mkdir -p /etc/sota /var/run/sota/core /var/run/sota/.core-update
+	if [ ! -e /var/run/sota/kittend ]; then
+		ln -sf /usr/libexec/sota/kittend /var/run/sota/kittend || return 1
+		# Preserve provenance for an engine installed by older package versions.
+		for meta in /usr/libexec/sota/.core-update/*.json; do
+			[ ! -f "$meta" ] || cp "$meta" /var/run/sota/.core-update/ || return 1
+		done
+	fi
 	rm -f /var/run/sota/stopping
 	find /etc/sota -maxdepth 0 ! -perm 0700 -exec chmod 0700 {} \;
 	chmod 0700 /var/run/sota /var/run/sota/core
 	/usr/libexec/sota/controller -install-route-defaults || return 1
 	/usr/libexec/sota-policy apply || return 1
 	procd_open_instance core
-	procd_set_param command /usr/libexec/sota/kittend --endpoint /var/run/sota/core.sock --state-dir /var/run/sota/core
+	procd_set_param command /var/run/sota/kittend --endpoint /var/run/sota/core.sock --state-dir /var/run/sota/core
 	procd_set_param respawn 5 2 0
 	procd_close_instance
 	procd_open_instance control

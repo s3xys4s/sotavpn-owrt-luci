@@ -32,7 +32,7 @@ func (src source) siteRelease(ctx context.Context) (Release, error) {
 		return Release{}, err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=0-%d", metadataLimit-1))
-	resp, err := updateClient.Do(req)
+	resp, err := requestClient(ctx).Do(req)
 	if err != nil {
 		return Release{}, errors.New("Не удалось скачать пакет с сайта Sota")
 	}

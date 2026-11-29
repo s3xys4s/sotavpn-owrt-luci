@@ -32,6 +32,15 @@ try {
     switch (method) {
       case "status": result = state; break;
       case "core.auto": state.core.auto_core_update=params.enabled; result=params.enabled; break;
+      case "core.part":
+        assert.equal(params.transfer,params.offset ? "test-deb" : "");
+        assert.equal(Buffer.from(params.chunk,"base64").length,params.final ? 11 : 128*1024);
+        result={transfer:"test-deb",version:params.final?"1.9.2+2228":""};
+        break;
+      case "core.apply":
+        assert.equal(params.transfer,"test-deb");
+        result="Установлено актуальное ядро";
+        break;
       case "core.update":
         state.core.update = {running:false, message:"Установлено актуальное ядро"};
         result = state.core.update;
@@ -166,6 +175,13 @@ try {
   await page.reload();
   await page.locator('[data-language=en][aria-pressed=true]').waitFor();
   await page.waitForFunction(() => document.querySelector("#sota-exception-rules")?.value === "direct.example.org");
+  await page.locator('[data-page=debug]').click();
+  const form=page.locator("#debug-form");
+  await form.locator('input[type=file]').setInputFiles({name:"test.deb",mimeType:"application/octet-stream",buffer:Buffer.alloc(128*1024+11)});
+  await form.getByRole("button",{name:"Upload and verify"}).click();
+  await form.getByText(/1\.9\.2\+2228/).waitFor();
+  await form.getByRole("button",{name:"Apply core"}).click();
+  await form.getByRole("status").filter({hasText:/up to date|current|latest/i}).waitFor();
   assert.deepEqual(errors, []);
   console.log("PASS mobile RU/EN UI, service controls, transport, HWID, IP, logs, DoH and split-routing forms");
 } finally {

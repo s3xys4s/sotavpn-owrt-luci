@@ -37,7 +37,7 @@ func TestDailyCoreRefresh(t *testing.T) {
 		return ctx.Err()
 	}
 	count := 0
-	check := func(_ context.Context, current coreupdate.Release) (coreupdate.Prepared, error) {
+	check := func(_ context.Context, current coreupdate.Release, _ string) (coreupdate.Prepared, error) {
 		count++
 		if current.Version != first.Release.Version {
 			t.Errorf("unexpected current version %s", current.Version)
@@ -56,7 +56,7 @@ func TestDailyCoreRefresh(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		superviseCore(ctx, first, checks, check, connect, func(name, value string) {
+		superviseCore(ctx, first, checks, nil, check, connect, func(name, value string) {
 			if name == "core-update" {
 				logs <- value
 			}
@@ -124,8 +124,8 @@ func TestStopDuringCoreDownload(t *testing.T) {
 	}
 	go func() {
 		defer close(done)
-		superviseCore(ctx, coreupdate.Prepared{Path: path}, ticks,
-			func(ctx context.Context, _ coreupdate.Release) (coreupdate.Prepared, error) {
+		superviseCore(ctx, coreupdate.Prepared{Path: path}, ticks, nil,
+			func(ctx context.Context, _ coreupdate.Release, _ string) (coreupdate.Prepared, error) {
 				close(downloading)
 				<-ctx.Done()
 				return coreupdate.Prepared{}, ctx.Err()

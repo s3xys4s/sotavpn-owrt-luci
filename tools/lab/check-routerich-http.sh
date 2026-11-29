@@ -9,11 +9,11 @@ jar="$r/tmp/reg-cookies"
 page="$r/tmp/reg-page"
 sleep 1
 curl --noproxy '*' -fsSL -c "$jar" -b "$jar" -d 'luci_username=root&luci_password=' "$origin/cgi-bin/luci/admin/services/sota/status" > "$page"
-for view in status lists exceptions network; do
+for view in status lists exceptions network debug; do
   code=$(curl --noproxy '*' -sSL -b "$jar" -o "$page" -w '%{http_code}' "$origin/cgi-bin/luci/admin/services/sota/$view")
   test "$code" = 200
   grep -q "sota/$view" "$page"
   curl --noproxy '*' -fsS "$origin/luci-static/resources/view/sota/$view.js" >/dev/null
 done
 python3 "$(dirname "$0")/check-routerich-presets.py" "$origin" "$jar"
-echo 'PASS stock uhttpd served four authenticated LuCI routes and JavaScript views'
+echo 'PASS stock uhttpd served five authenticated LuCI routes and JavaScript views'

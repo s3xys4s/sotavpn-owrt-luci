@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sota · Извлечение ядра / Engine extraction</title><style>
+:root{color-scheme:light dark;font:17px/1.5 system-ui,sans-serif}main{max-width:44rem;margin:8vh auto;padding:1.5rem}label,output{display:block;margin:1rem 0}a{margin-right:1.5rem}button,input{font:inherit}h1{line-height:1.2}
+</style><main><h1>Ядро Sota Connect</h1>
+<p>Выберите Linux-пакет Sota Connect. Файл обрабатывается на этом компьютере. / Select the Linux .deb to extract the engine locally.</p>
+<label>Пакет Linux / Linux package <input type="file" accept=".deb" id="file"></label><output id="result" aria-live="polite"></output><div id="downloads"></div></main>
+<script>
+const file=document.querySelector("#file"), result=document.querySelector("#result"), downloads=document.querySelector("#downloads");
+const decoder=new TextDecoder(), text=b=>decoder.decode(b).replace(/\0.*$/s,"").trim(), MiB=1024*1024;
+const urls=[];
+const sha=async b=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),x=>x.toString(16).padStart(2,"0")).join("");
+async function untar(gz, wanted,limit){
+ const reader=new Blob([gz]).stream().pipeThrough(new DecompressionStream("gzip")).getReader();
+ let buf=new Uint8Array(0),off=0,total=0;
+ async function take(n,keep){
+  const dst=keep?new Uint8Array(n):null;
+  for(let done=0;done<n;){
+   if(off===buf.length){const r=await reader.read();if(r.done)throw Error("Incomplete archive");buf=r.value;off=0;total+=buf.length;if(total>limit)throw Error("Archive too large");}
+   const len=Math.min(n-done,buf.length-off);if(dst)dst.set(buf.subarray(off,off+len),done);done+=len;off+=len;
+  }
+  return dst;
+ }
+ const files={};
+ try{for(;;){
+  const h=await take(512,true);if(h.every(b=>b===0))return files;
+  const sum=h.reduce((s,b,i)=>s+(i>=148&&i<156?32:b),0);
+  if(sum!==parseInt(text(h.slice(148,156)),8))throw Error("Invalid tar header");
+  const name=text(h.slice(0,100)).replace(/^\.\//,""), size=parseInt(text(h.slice(124,136)),8);
+  if(!Number.isSafeInteger(size)||size<0||size>limit)throw Error("Invalid entry size");
+  const keep=wanted.includes(name);
+  if(keep&&(files[name]||![0,48].includes(h[156])||size>96*MiB))throw Error("Invalid engine entry");
+  const data=await take(size,keep);if(keep)files[name]=data;await take((512-size%512)%512,false);
+ }}finally{await reader.cancel()}
+}
+async function extract(f){
+ if(!f||f.size>128*MiB)throw Error("Select a .deb up to 128 MiB");
+ const b=new Uint8Array(await f.arrayBuffer());if(decoder.decode(b.slice(0,8))!=="!<arch>\n")throw Error("Expected Debian package");
+ const members=new Map();
+ for(let off=8;off<b.length;){
+  const h=b.subarray(off,off+60),name=text(h.slice(0,16)).replace(/\/$/,""),sz=Number(text(h.slice(48,58)));
+  if(h.length!==60||h[58]!==96||h[59]!==10||!Number.isSafeInteger(sz)||sz<0||off+60+sz>b.length||members.has(name))throw Error("Invalid ar member");
+  off+=60;members.set(name,b.subarray(off,off+sz));off+=sz+sz%2;
+ }
+ if(text(members.get("debian-binary"))!=="2.0")throw Error("Invalid Debian version");
+ const ctrl=await untar(members.get("control.tar.gz"),["control"],2*MiB);
+ const fields=decoder.decode(ctrl.control),field=k=>fields.match(new RegExp("^"+k+": (.+)$","m"))?.[1]?.trim();
+ const arch=field("Architecture"),version=field("Version");
+ if(field("Package")!=="sotavpn"||!["arm64","amd64"].includes(arch)||!/^\d+\.\d+\.\d+\+[1-9]\d*$/.test(version))throw Error("Unsupported package");
+ const target="usr/libexec/sota-connect/kittend",core=(await untar(members.get("data.tar.gz"),[target],320*MiB))[target];
+ if(!core||core.length<64||!core.slice(0,6).every((v,i)=>v===[127,69,76,70,2,1][i])||new DataView(core.buffer,core.byteOffset).getUint16(18,true)!==({arm64:183,amd64:62})[arch])throw Error("Invalid ELF architecture");
+ const info={version,architecture:arch,core_sha256:await sha(core)};
+ for(const [name,data] of [["kittend",core],["release.json",JSON.stringify(info,null,2)+"\n"]]){
+  const a=document.createElement("a");a.download=name;a.href=URL.createObjectURL(new Blob([data]));urls.push(a.href);a.textContent=name;downloads.append(a);
+ }
+ result.textContent=version+" · "+arch+" · SHA-256 "+info.core_sha256;
+}
+file.onchange=async()=>{file.disabled=true;downloads.replaceChildren();urls.splice(0).forEach(URL.revokeObjectURL);result.textContent="Проверка / Reading…";
+ try{await extract(file.files[0])}catch(e){result.textContent=e.message}finally{file.disabled=false}};
+</script></html>

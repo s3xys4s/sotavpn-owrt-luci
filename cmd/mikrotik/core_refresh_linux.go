@@ -57,11 +57,13 @@ func startTunnel(ctx context.Context, path string, connect connectTunnel) tunnel
 // Only this goroutine changes the selected executable. The tunnel independently
 // serves traffic and retries connections while the CDN check is in progress.
 func superviseCore(ctx context.Context, current coreupdate.Prepared, ticks <-chan time.Time,
-	check func(context.Context, coreupdate.Release) (coreupdate.Prepared, error),
+	requests <-chan string, check func(context.Context, coreupdate.Release, string) (coreupdate.Prepared, error),
 	connect connectTunnel, state func(string, string)) {
 	start := func(c coreupdate.Prepared) tunnelWorker {
 		state("core-status", describeCore(c))
-		return startTunnel(ctx, c.Path, connect)
+		return startTunnel(ctx, c.Path, func(ctx context.Context, path string, ready func()) error {
+			return connect(ctx, path, func() { publishRunningCore(c, state); ready() })
+		})
 	}
 	worker := start(current)
 	defer func() {
@@ -69,23 +71,30 @@ func superviseCore(ctx context.Context, current coreupdate.Prepared, ticks <-cha
 		os.Remove(current.Path)
 	}()
 	for {
+		action := "update-core"
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticks:
+		case action = <-requests:
 		}
 		record := func(message string) {
 			state("core-update", time.Now().UTC().Format(time.RFC3339)+" "+message)
 		}
-		next, err := check(ctx, current.Release)
+		next, err := check(ctx, current.Release, action)
 		if err != nil {
 			record("check failed: " + err.Error())
 			continue
 		}
+		route := ""
+		if next.ViaVPN {
+			route = " via Sota VPN"
+		}
 		if next.Path == "" {
 			current.Release = next.Release // the vendor may repackage the same binary
 			state("core-status", describeCore(current))
-			record("up to date: " + current.Release.Version)
+			publishRunningCore(current, state)
+			record("up to date: " + current.Release.Version + route)
 			continue
 		}
 		if ctx.Err() != nil {
@@ -111,6 +120,6 @@ func superviseCore(ctx context.Context, current coreupdate.Prepared, ticks <-cha
 			continue
 		}
 		os.Remove(previous.Path)
-		record("updated to " + current.Release.Version)
+		record("updated to " + current.Release.Version + route)
 	}
 }

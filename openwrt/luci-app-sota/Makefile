@@ -18,7 +18,7 @@ define Package/luci-app-sota/install
 	$(INSTALL_DIR) $(1)
 	$(CP) ./files/. $(1)/
 	$(INSTALL_DATA) ./routing.js $(1)/www/luci-static/resources/sota-routing.js
-	$(INSTALL_DATA) ./i18n.js ./latency.js ./messages.json $(1)/www/luci-static/resources/sota/
+	$(INSTALL_DATA) ./i18n.js ./latency.js ./core-upload.js ./messages.json $(1)/www/luci-static/resources/sota/
 	$(INSTALL_DIR) $(1)/usr/lib/lua/luci/i18n
 	$(INSTALL_DATA) $(PKG_BUILD_DIR)/sota.ru.lmo $(1)/usr/lib/lua/luci/i18n/sota.ru.lmo
 	find $(1) -type d -exec chmod 0755 {} +

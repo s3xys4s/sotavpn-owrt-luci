@@ -43,7 +43,7 @@ func (d *coreTransfer) readChunk(ctx context.Context, out io.Writer) (bool, erro
 	if d.validator != "" {
 		req.Header.Set("If-Range", d.validator)
 	}
-	resp, err := updateClient.Do(req)
+	resp, err := requestClient(ctx).Do(req)
 	if err != nil {
 		return true, err
 	}

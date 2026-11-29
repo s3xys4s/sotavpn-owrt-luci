@@ -123,7 +123,7 @@ func network() error {
 	if err != nil || lan.IP.To4() == nil {
 		return errors.New("set SOTA_LAN_CIDR to the client IPv4 subnet")
 	}
-	rules := [][]string{{"pref", "50", "table", "local"}, {"pref", "100", "from", lan.String(), "iif", nic, "table", table}, {"pref", "110", "table", "main"}}
+	rules := [][]string{{"pref", "50", "table", "local"}, {"pref", "79", "fwmark", "0x534f", "table", table}, {"pref", "100", "from", lan.String(), "iif", nic, "table", table}, {"pref", "110", "table", "main"}}
 	for _, r := range rules {
 		_ = ip(append([]string{"rule", "del"}, r...)...)
 		if err = ip(append([]string{"rule", "add"}, r...)...); err != nil {
@@ -290,7 +290,15 @@ func run(ctx context.Context) error {
 		return nil
 	}
 	writeState("status", "checking-core")
-	candidate, err := waitForCore(ctx)
+	ctlCtx, closeCtl := context.WithCancel(ctx)
+	requests, closeSocket, err := coreCommands(ctlCtx)
+	if err != nil {
+		closeCtl()
+		return err
+	}
+	defer closeSocket()
+	defer closeCtl()
+	candidate, err := waitForCore(ctx, requests)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil
@@ -298,18 +306,62 @@ func run(ctx context.Context) error {
 		return err
 	}
 	tried := make(map[int64]bool)
+	checkOnConnect := candidate.FromFallback
 	connect := func(ctx context.Context, path string, ready func()) error {
 		writeState("status", "connecting")
-		err := session(ctx, c, path, tried, ready)
+		err := session(ctx, c, path, tried, func() {
+			ready()
+			if checkOnConnect {
+				checkOnConnect = false
+				_ = requestCore("update-core")
+			}
+		})
 		writeState("status", "disconnected")
 		return err
 	}
-	check := func(ctx context.Context, installed coreupdate.Release) (coreupdate.Prepared, error) {
-		return prepareRAMCore(ctx, updateMount, installed)
+	var pending coreupdate.Prepared
+	defer func() {
+		if pending.Path != "" {
+			os.Remove(pending.Path)
+		}
+	}()
+	check := func(ctx context.Context, installed coreupdate.Release, action string) (coreupdate.Prepared, error) {
+		var p coreupdate.Prepared
+		var err error
+		switch {
+		case action == "import-core":
+			p, err = importDeb(ctx)
+		case pending.Path != "":
+			p = pending
+		default:
+			p, err = prepareRAMCore(ctx, updateMount, installed)
+		}
+		if err != nil {
+			return p, err
+		}
+		if p.Path != "" && (p.Release.Build < installed.Build || p.Release.Build == installed.Build && p.Release.CoreHash != installed.CoreHash) {
+			os.Remove(p.Path)
+			return coreupdate.Prepared{}, errors.New("rejected engine downgrade or conflicting build")
+		}
+		if p.Path != "" && p.Release.CoreHash == installed.CoreHash {
+			os.Remove(p.Path)
+			p.Path = ""
+		}
+		if pending.Path != "" && pending.Path != p.Path {
+			os.Remove(pending.Path)
+		}
+		pending = coreupdate.Prepared{}
+		if p.Path != "" && len(c.fixture) == 0 {
+			if _, err = c.client.Locations(ctx); err != nil {
+				pending = p
+				return coreupdate.Prepared{}, errors.New("engine verified in RAM; activation deferred until the WAN subscription API is reachable")
+			}
+		}
+		return p, nil
 	}
 	daily := time.NewTicker(24 * time.Hour)
 	defer daily.Stop()
-	superviseCore(ctx, candidate, daily.C, check, connect, writeState)
+	superviseCore(ctx, candidate, daily.C, requests, check, connect, writeState)
 	return nil
 }
 func command(ctx context.Context, args []string) error {
@@ -319,10 +371,17 @@ func command(ctx context.Context, args []string) error {
 		}
 		return run(ctx)
 	}
+	if len(args) == 2 && args[0] == "verify-weekly" {
+		return verifyWeekly(args[1])
+	}
 	if len(args) != 1 {
 		return errors.New("usage: /sota [status|core-status|hwid|servers]")
 	}
 	switch args[0] {
+	case "export-weekly":
+		return weeklyExport()
+	case "import-core", "update-core":
+		return requestCore(args[0])
 	case "details":
 		for _, name := range []string{"status", "core-status"} {
 			b, err := os.ReadFile(stateDir + "/" + name)

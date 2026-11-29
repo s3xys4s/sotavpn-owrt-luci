@@ -131,6 +131,12 @@ func (a *app) call(ctx context.Context, q rpcRequest) (result any, callErr error
 func (a *app) callLocked(ctx context.Context, q rpcRequest) (result any, callErr error) {
 	defer func() { a.logAction(q.Method, callErr) }()
 	switch q.Method {
+	case "core.part":
+		return a.corePart(q)
+	case "core.cancel":
+		return a.cancelUpload(q.Params.Transfer)
+	case "core.apply":
+		return a.applyUpload(q)
 	case "core.auto":
 		return a.setAutoCore(q.Params.Enabled)
 	case "core.update":
@@ -428,7 +434,7 @@ func (a *app) handler(api, web bool) http.Handler {
 			return
 		}
 		if r.URL.Path != "/rpc" {
-			if !web || (r.Method != "GET" && r.Method != "HEAD") || (r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/routing.js" && r.URL.Path != "/latency.js" && r.URL.Path != "/i18n.js" && r.URL.Path != "/messages.json" && r.URL.Path != "/app.css") {
+			if !web || (r.Method != "GET" && r.Method != "HEAD") || (r.URL.Path != "/" && r.URL.Path != "/app.js" && r.URL.Path != "/routing.js" && r.URL.Path != "/latency.js" && r.URL.Path != "/core-upload.js" && r.URL.Path != "/i18n.js" && r.URL.Path != "/messages.json" && r.URL.Path != "/app.css") {
 				http.NotFound(w, r)
 				return
 			}

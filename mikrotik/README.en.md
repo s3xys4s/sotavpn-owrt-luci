@@ -6,7 +6,7 @@ The SDK builds an OCI image containing an env-configured Go supervisor. A local 
 
 ## Install with WinBox
 
-Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or save the [offline HTML](../docs/mikrotik-configurator.html). Enter the subscription key, choose the LAN and WAN interfaces, and generate **Install**. The default source downloads the verified OCI from the project site into the router’s RAM disk over HTTPS. Paste the script into New Terminal, or upload just `sota-install.rsc` and run `/import file-name=sota-install.rsc`. The installer checks the router and creates `sota-start`, `sota-stop`, `sota-status`, `sota-servers`, `sota-reconfigure` and `sota-remove` under **System → Scripts**. You can also choose an editable Docker Hub image or a local .tar. Automatic subnet detection uses the network prefix of the selected LAN interface. If it has several IPv4 networks, turn off detection and enter the desired IP or CIDR manually.
+Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/) or save the [offline HTML](../docs/mikrotik-configurator.html). Enter the subscription key, choose the LAN and WAN interfaces, and generate **Install**. The default source downloads the verified OCI from the project site into the router’s RAM disk over HTTPS. Paste the script into New Terminal, or upload just `sota-install.rsc` and run `/import file-name=sota-install.rsc`. The installer checks the router and creates `sota-start`, `sota-stop`, `sota-status`, `sota-servers`, `sota-reconfigure`, `sota-update-core`, `sota-import-core` and `sota-remove` under **System → Scripts**. You can also choose an editable Docker Hub image or a local .tar. Automatic subnet detection uses the network prefix of the selected LAN interface. If it has several IPv4 networks, turn off detection and enter the desired IP or CIDR manually.
 
 Select **Only listed destinations** to combine manual rules, imported TXT and any of the six service domain/IPv4 pairs or Telegram IPv4 networks. Add **Russian sites** under **Direct exceptions** to use the Sota Connect bypass list. The page carries the same snapshots as LuCI. Generate a new installation script to use newer snapshots. For large lists, download the script and run `/import file-name=sota-install.rsc` in WinBox. The theme follows the system until you choose one in the header.
 
@@ -38,6 +38,16 @@ The generator targets one installation on ARM64 RouterOS 7.24.x or newer in the 
 Installing domain rules flushes the RouterOS DNS cache once. The next client lookup then populates the new address lists even for names resolved before installation. If an application still has its own cached address, refresh that client cache or wait for expiry.
 
 On a factory CHR, the 0.3.0 installer fetched its own image, installed six commands and detected the LAN subnet. The regression also checked manual client selection, the live server catalog and restoration of ordinary WAN after uninstall. [0.3.0 results](benchmarks/chr-arm64-0.3.0.json) · [Earlier five-service and disk-write measurements](benchmarks/chr-arm64-clean-install.json)
+
+## Core recovery
+
+**MikroTik.** A running VPN container checks every 24 hours. Run `/system/script/run sota-update-core` to check immediately. If WAN and the active VPN both fail, upload the official package for your architecture in WinBox to **Files → sota-work/import/sota.deb** and run `/system/script/run sota-import-core`. The container must be running in VPN mode. Run `/system/script/run sota-status` for the result. You can remove the archive from the RAM disk after import.
+
+For offline startup after a reboot, extract `kittend` and `release.json` on your computer. Upload both to a persistent directory you own and enter its path in the installer. The container reads the fallback and runs a verified copy in tmpfs. For an unknown version enter an independently verified SHA-256 for the package or fallback executable in the corresponding configurator field. [Extract the engine in your browser](https://s3xys4s.github.io/sotavpn-router/core-extractor.html)
+
+When a fallback directory is configured, RouterOS checks the backup every Monday at 03:00 router time. Run `/system/script/run sota-weekly-fallback` to check immediately. The scheduler copies the connected engine to the older of two files, `sota-weekly-a` and `sota-weekly-b`, then reads it back and checks SHA-256. The previous slot survives a failed or interrupted write. A matching version and digest skips the write. A stopped container stays stopped. Allow about 104 MiB of persistent space for the two current ARM64 copies, plus space for your own optional `kittend`. Uninstall removes the scheduler and its two files.
+
+`python3 tools/extract_fallback.py sota-connect-linux-arm64.deb --output fallback`
 
 ## Download the engine into RAM
 

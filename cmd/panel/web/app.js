@@ -127,6 +127,7 @@ async function createRoutingForm(page) {
   return routingEditor(read,save,locale,page,start=>rpc(start?"network.refresh":"network.refreshStatus"));
 }
 
+import {coreUploadForm} from './core-upload.js';
 function setupPages(remote) {
   if (!remote) return;
   const nav = el("page-nav");
@@ -152,7 +153,13 @@ function setupPages(remote) {
       else item.removeAttribute("aria-current");
     }
     el("status-page").hidden = routing;
-    el("network-card").hidden = !routing;
+    el("debug-card").hidden = page !== "debug";
+    el("network-card").hidden = !routing || page === "debug";
+    if (page === "debug") {
+      const form = el("debug-form");
+      if (!form.childElementCount) form.append(coreUploadForm(locale,rpc,128*1024));
+      return;
+    }
     for (const [id,panel] of panels) panel.hidden = id !== page;
     if (!routing) return;
     bind(el("routing-title"),link.dataset.i18n);

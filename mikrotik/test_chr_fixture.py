@@ -90,7 +90,7 @@ def exercise(archive):
             # A saved installer contains its key. A user file with a similar name must survive.
             upload(CASES/case/"sota-install.rsc", "sota-install.rsc")
             if case=="full": call('/file/add name=sota-stop.rsc type=file contents="user script"')
-            for name in ("start","stop","status","servers","reconfigure","remove"):
+            for name in ("start","stop","status","servers","reconfigure","update-core","import-core","remove"):
                 assert call(f':put [:len [/system/script/find where name="sota-{name}" and comment="sota-configurator-v1"]]')=="1"
             subnet=call(':put [/container/envs/get [find where list="sota-vpn-env" and key="SOTA_LAN_CIDR"] value]')
             assert subnet==("192.0.2.0/24" if case=="full" else "192.0.2.10/32"), subnet

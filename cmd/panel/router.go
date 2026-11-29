@@ -29,6 +29,7 @@ type event struct {
 	Message string `json:"message"`
 }
 type routerControl struct {
+	coreUpload    *coreUpload
 	uploads       map[string]*routeUpload
 	schedule      chan time.Duration
 	manualRefresh chan struct{}

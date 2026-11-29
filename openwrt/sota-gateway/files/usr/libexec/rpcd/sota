@@ -1,6 +1,6 @@
 #!/bin/sh
 case "$1" in
-	list) echo '{"status":{},"servers":{},"serverPings":{},"key":{"key":""},"connect":{"id":0,"protocol":""},"restart":{"id":0,"protocol":""},"disconnect":{},"diagnostics":{},"latency":{},"logs":{},"network":{},"refresh":{},"updateCore":{},"autoCore":{"enabled":true},"refreshStatus":{},"apply":{"network":{}},"readpart":{"revision":"","offset":0},"writepart":{"transfer":"","offset":0,"chunk":"","final":true}}';;
+	list) echo '{"status":{},"servers":{},"serverPings":{},"key":{"key":""},"connect":{"id":0,"protocol":""},"restart":{"id":0,"protocol":""},"disconnect":{},"diagnostics":{},"latency":{},"logs":{},"network":{},"refresh":{},"corePart":{"transfer":"","offset":0,"chunk":"","final":true},"coreCancel":{"transfer":""},"coreApply":{"transfer":""},"updateCore":{},"autoCore":{"enabled":true},"refreshStatus":{},"apply":{"network":{}},"readpart":{"revision":"","offset":0},"writepart":{"transfer":"","offset":0,"chunk":"","final":true}}';;
 	call)
 		case "$2" in
 			status|logs) method=$2;;
@@ -23,6 +23,9 @@ case "$1" in
 			disconnect) method=tunnel.disconnect;;
 			diagnostics) method=diagnostics.ip;;
 			latency) method=diagnostics.latency;;
+			corePart) method=core.part;;
+			coreCancel) method=core.cancel;;
+            coreApply) method=core.apply;;
 			updateCore) method=core.update;;
 			autoCore) method=core.auto;;
 			*) exit 2;;

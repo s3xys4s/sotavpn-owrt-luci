@@ -47,9 +47,10 @@ def package(arch):
     bundle = OUT / ("sota-mikrotik-" + arch + ".zip")
     scripts = []
     with ZipFile(bundle, "w", ZIP_DEFLATED) as z:
-        for path in (html, archive):
+        sums = ""
+        for path in (html, archive, ROOT / "docs/core-extractor.html", ROOT / "tools/extract_fallback.py"):
             z.write(path, path.name)
-        sums = checksum(html) + checksum(archive)
+            sums += checksum(path)
         page = html.read_text(encoding="utf-8")
         for name in ("servers", "reconfigure"):
             match = re.search(r'<script type="text/plain" id="' + name + r'-rsc">(.*?)</script>', page, re.S)
@@ -69,7 +70,7 @@ def package(arch):
         "go.mod", "Makefile", "cmd/mikrotik/*.go", "internal/core/*.go",
         "internal/profile/*.go", "internal/provider/*.go", "internal/deviceid/*.go", "internal/coreupdate/*.go",
         "internal/coreupdate/*.json", "mikrotik/*.py", "mikrotik/*.sh", "mikrotik/*.md",
-        "mikrotik/benchmarks/*.md", "mikrotik/benchmarks/*.json", "docs/mikrotik-configurator.html",
+        "mikrotik/benchmarks/*.md", "mikrotik/benchmarks/*.json", "docs/mikrotik-configurator.html", "docs/core-extractor.html", "tools/extract_fallback.py",
         "tools/sync-mikrotik-presets.mjs", "cmd/panel/presets/*.txt", "tools/build_oci.py", "tools/egress_probe.py", "tools/mikrotik_configurator_test.mjs",
         "tools/ci/mikrotik-chr-cases.mjs", "tools/ci/package.json", "tools/ci/package-lock.json",
     )

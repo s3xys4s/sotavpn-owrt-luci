@@ -19,6 +19,7 @@
       "path": "sota/status"
     }
   },
+  "admin/services/sota/debug": {"title":"Debug","order":50,"action":{"type":"view","path":"sota/debug"}},
   "admin/services/sota/network": {
     "title": "Network and DNS",
     "order": 20,

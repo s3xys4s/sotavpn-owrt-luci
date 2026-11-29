@@ -51,6 +51,12 @@ a{color:var(--green)}
 <label><span data-en="Container subnet (/30)">Подсеть контейнера (/30)</span><input id="link" value="172.29.63.0/30"></label>
 <label><span data-en="Container DNS (IPv4)">DNS контейнера (IPv4)</span><input id="dns" value="1.1.1.1"></label>
 <label class="wide"><span data-en="Image source">Источник образа</span><select id="imageSource"><option value="release" data-en="Project website · download on the router">Сайт проекта · скачать на роутере</option><option value="hub">Docker Hub</option><option value="file" data-en="Local .tar in WinBox Files">Локальный .tar в WinBox Files</option></select></label>
+<details class="wide"><summary data-en="Engine recovery">Восстановление ядра</summary>
+<label><span data-en="Existing fallback directory in Files (optional)">Каталог резерва в Files (необязательно)</span><input id="fallback" placeholder="flash/sota-fallback"></label>
+<label><span data-en="Trusted package SHA-256 for a new offline build (optional)">Доверенный SHA-256 пакета для нового офлайн-релиза (необязательно)</span><input id="packagePin" maxlength="64" spellcheck="false"></label>
+<label><span data-en="Trusted fallback binary SHA-256 (optional)">Доверенный SHA-256 резервного kittend (необязательно)</span><input id="corePin" maxlength="64" spellcheck="false"></label>
+<p data-en="RouterOS backs up the connected engine here every Monday at 03:00. Allow room for two engines. You can also supply kittend for offline startup. For manual package import upload sota.deb into sota-work/import on the RAM disk.">Каждый понедельник в 03:00 RouterOS сохраняет сюда рабочее ядро. Оставьте место для двух копий. Для автономного запуска также можно положить свой kittend. Для ручного импорта загрузите sota.deb в sota-work/import на RAM-диске.</p>
+<a href="core-extractor.html" data-en="Extract kittend from a .deb on this computer">Извлечь kittend из .deb на этом компьютере</a></details>
 <label class="wide" id="repositoryBox"><span data-en="Docker Hub repository and tag">Репозиторий и тег Docker Hub</span><input id="repository" value="s3xys4s/sotavpn-routeros:latest" maxlength="256" spellcheck="false"></label>
 <label class="wide" id="archiveBox" hidden><span data-en="ARM64 image path in WinBox Files">Путь к образу ARM64 в WinBox → Files</span><input id="image" value="sota-routeros-arm64.tar"></label>
 <p class="wide hint" id="archiveLink" hidden><a href="https://github.com/s3xys4s/sotavpn-router/releases/latest/download/sota-routeros-arm64.tar" data-en="Download the ARM64 image from GitHub Releases">Скачать образ ARM64 из GitHub Releases</a></p>
@@ -59,7 +65,7 @@ a{color:var(--green)}
 <div class="part"><button class="primary" data-en="Generate installer" type="submit">Сформировать установщик</button><p class="error" id="error" role="alert"></p></div>
 </form>
 <div class="work"><section class="panel" aria-labelledby="outputHeading"><div class="work-head"><h2 id="outputHeading" data-en="RouterOS commands">Команды RouterOS</h2><div class="tabs" aria-label="RouterOS">
-<button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="servers" data-en="Server IDs">Серверы</button><button data-tab="reconfigure" data-en="Settings">Перенастройка</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
+<button data-tab="check" data-en="Check">Проверка</button><button data-tab="install" data-en="Install">Установка</button><button data-tab="start" data-en="Start">Старт</button><button data-tab="stop" data-en="Stop">Стоп</button><button data-tab="servers" data-en="Server IDs">Серверы</button><button data-tab="update-core" data-en="Update engine">Обновить ядро</button><button data-tab="import-core" data-en="Import .deb">Импорт .deb</button><button data-tab="reconfigure" data-en="Settings">Перенастройка</button><button data-tab="status" data-en="Status">Статус</button><button data-tab="remove" data-en="Uninstall">Удаление</button></div></div>
 <div class="terminal"><div class="bar"><span class="dot"></span><span id="filename"></span></div><pre id="preview" tabindex="0"></pre></div>
 <div class="result-info"><label id="legacyCleanupBox" class="tick tight" hidden><input type="checkbox" id="legacyCleanup"><span data-en="Also delete the old installation’s sota-image-layers directory">Удалить также каталог старой установки sota-image-layers</span></label><div class="actions"><button id="copy" class="primary" data-en="Copy">Копировать</button><button id="download" data-en="Download .rsc">Скачать .rsc</button></div><p id="instruction" class="hint"></p><p class="feedback" id="feedback" role="status"></p></div></section>
 <details class="panel guide" open><summary data-en="Installing on your router">Как установить на роутер</summary><ol>
@@ -68,7 +74,7 @@ a{color:var(--green)}
 <li data-en="Run Install once in New Terminal or import sota-install.rsc. It checks prerequisites and installs the service controls under System → Scripts. Delete the install file after importing to remove your key from Files.">Выполните «Установку» один раз в New Terminal или импортируйте sota-install.rsc. Скрипт проверит условия и создаст команды в System → Scripts. После импорта удалите установочный файл с ключом из Files.</li></ol></details>
 <details class="panel examples" id="reconfigureExamples" open>
 <summary data-en="Reconfigure in WinBox">Как перенастроить в WinBox</summary>
-<p data-en="Install creates all six commands under System → Scripts. To edit the settings, run this command in New Terminal.">Установщик создаёт все шесть команд в System → Scripts. Для перенастройки выполните в New Terminal команду ниже.</p>
+<p data-en="Install creates the controls under System → Scripts. To edit the settings, run this command in New Terminal.">Установщик создаёт команды управления в System → Scripts. Для перенастройки выполните в New Terminal команду ниже.</p>
 <pre class="command"><code>/system/script/run sota-reconfigure</code></pre>
 <h4 data-en="Change only the server">Поменять только сервер</h4>
 <p><span data-en="At the server prompt enter auto for automatic selection or a numeric ID from Server IDs. To keep protocol and boot settings, press">В поле сервера введите auto для автоматического выбора или числовой ID из вкладки «Серверы». Чтобы сохранить протокол и автозапуск, нажмите</span> <kbd>Enter</kbd><span data-en=". At the save prompt, enter y.">. При запросе сохранения введите y.</span></p>
@@ -212,6 +218,9 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const nic = value => /^[a-zA-Z0-9_. -]{1,63}$/.test(value) && !["sota-link","sota-veth0"].includes(value);
   requireValue(!managed || nic(lan) && nic(wan) && lan !== wan, "Укажите разные интерфейсы LAN и WAN.", "Enter distinct LAN and WAN interfaces.");
   requireValue(ipv4(dns) !== null && ipv4(dns) > 0, "Проверьте IPv4 DNS-сервера.", "Check the DNS server IPv4 address.");
+  const fallback=input.fallback || "";
+  for(const pin of [input.packagePin,input.corePin]) requireValue(!pin || /^[a-f0-9]{64}$/.test(pin),"Проверьте SHA-256.","Check the SHA-256 digest.");
+  requireValue(!fallback || (fallback.length<=160 && fallback.split("/").every(s=>/^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(s)) && !/^(sota-work|sota-vpn-layers)(\/|$)/.test(fallback)), "Проверьте путь каталога резерва.", "Check the fallback directory path.");
   const fromHub = input.imageSource === "hub";
   const fromRelease = input.imageSource === "release";
   const releaseURL = "https://s3xys4s.github.io/sotavpn-router/downloads/sota-routeros-arm64.tar";
@@ -246,7 +255,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const fail = (expr, reason) => `:if (${expr}) do={ :error ${quote(reason)} }`;
   const found = (path, clause) => `[:len [${path}/find where ${clause}]]`;
   const scope = `list="${pause}" and dynamic=yes`;
-  const scriptNames=["start","stop","status","servers","reconfigure","remove"];
+  const scriptNames=["start","stop","status","servers","reconfigure","update-core","import-core",...(fallback?["weekly-fallback"]:[]),"remove"];
   const detectClients = [
     ':local lanCidr ""',
     `:foreach id in=[/ip/address/find where interface=${quote(lan)} and disabled=no and invalid=no] do={ :local addr [:tostr [/ip/address/get $id address]]; :local slash [:find $addr "/"]; :local subnet ([:tostr [/ip/address/get $id network]] . [:pick $addr $slash [:len $addr]]); :if ([:len $lanCidr]>0 && $lanCidr!=$subnet) do={ :error "Multiple IPv4 subnets on LAN; select the client subnet manually" }; :set lanCidr $subnet }`,
@@ -279,6 +288,9 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const add = (menu, args) => `${menu}/add ${args} ${tag}`;
   const preflight = [
     ...check,
+    fail(found("/container/mounts",'list="sota-core-files"')+" > 0","Sota mount list already exists"),
+    ...(fallback?[fail(found("/file","name="+quote(fallback))+" != 1","Create the fallback directory in Files first")]:[]),
+    ...(fallback ? [fail(found("/system/scheduler",'name="sota-weekly-fallback"')+" > 0","Weekly scheduler name already in use"),...["a","b"].map(s=>fail(found("/file","name="+quote(fallback+"/sota-weekly-"+s))+" > 0","Reserved weekly slot already exists"))] : []),
     ...scriptNames.map(name=>fail(found("/system/script","name="+quote("sota-"+name))+" > 0","Script name already in use: sota-"+name)),
     ...[["/system/script",'name="sota-install-owner"'],["/system/scheduler",'name="sota-on-boot"'],
       ["/container",'name="sota-vpn"'],["/interface",'name="sota-link" or name="sota-veth0"'],
@@ -310,16 +322,19 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const startPolicy = managed ? [`:if (${noServer}) do={ ${stopState} } else={ ${startState} }`] : [];
   const stopPolicy = managed ? [stopState] : [];
   const bootScript = [
-    ':global sotaCfgManual', ':if ($sotaCfgManual=true) do={ :return }', getContainer,
+    ':global sotaCfgManual', ':if ($sotaCfgManual=true) do={ :return true }', getContainer,
+    ':for n from=1 to=60 do={ :if ([:len [/file/find where name="sota-work" and type="disk"]]=1) do={ :break }; :delay 1s }',
+    fail(found("/file",'name="sota-work" and type="disk"')+" != 1","Sota RAM disk unavailable"),
+    ':if ([:len [/file/find where name="sota-work/import"]]=0) do={ /file/add name="sota-work/import" type=directory }',
     `:local setting [/container/envs/find where list="${env}" and key="SOTA_AUTOSTART"]`,
-    ':if ([:len $setting]!=1) do={ :return }',
+    ':if ([:len $setting]!=1) do={ :return true }',
     ':local shouldRun [/container/envs/get $setting value]',
     // RouterOS can rerun startup after restarting its services while the container
     // and its RAM disk are still alive. A real reboot clears the RAM override.
     `:local modeId ${findMode}; :if ([:len $modeId]=1) do={ :local value [/file/get $modeId contents]; :if ($value="start") do={ :set shouldRun "1" }; :if ($value="stop") do={ :set shouldRun "0" } } else={ :if ([/container/get $c running]) do={ :set shouldRun "1" } }`,
-    `:if ($shouldRun="0") do={ ${[...stopPolicy,":return"].join("; ")} }`,
+    `:if ($shouldRun="0") do={ ${[...stopPolicy,":return true"].join("; ")} }`,
     ...startPolicy,
-    ':for attempt from=1 to=60 do={ :if ($sotaCfgManual=true) do={ :return }; :if ([/container/get $c running]) do={ :return }; :if ([/container/get $c stopped]) do={ :do { /container/start $c } on-error={} }; :delay 1s }'
+    ':for attempt from=1 to=60 do={ :if ($sotaCfgManual=true) do={ :return true }; :if ([/container/get $c running]) do={ :return true }; :if ([/container/get $c stopped]) do={ :do { /container/start $c } on-error={} }; :delay 1s }'
   ].join("; ");
   const attach = (menu, args, selector) => {
     const cmd = add(menu,args);
@@ -336,7 +351,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       return add("/ip/dns/static",`${selector} type=FWD disabled=no address-list=${list}`);
     });
   }
-  const vars = {SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_AUTOSTART:boot?"1":"0",...(!managed ? {SOTA_ROUTE_MODE:"interface"} : {})};
+  const vars = {...(fallback ? {SOTA_WEEKLY_A:"",SOTA_WEEKLY_B:""} : {}),...(input.packagePin ? {SOTA_TRUSTED_PACKAGE_SHA256:input.packagePin} : {}),...(input.corePin ? {SOTA_TRUSTED_CORE_SHA256:input.corePin} : {}),SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_AUTOSTART:boot?"1":"0",...(!managed ? {SOTA_ROUTE_MODE:"interface"} : {})};
   const privateNets = ["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","224.0.0.0/4","240.0.0.0/4",...(!input.autoClients?[sourceIP]:[]),link.text];
   const directRules = new Set([...privateNets,...exclude]);
   const routeCommands = managed ? [...destinations([...directRules],b),...destinations(include.filter(s=>!directRules.has(s)),a)] : [];
@@ -349,7 +364,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     ] : []),
     add("/system/script",'name=sota-install-owner source=":return true" policy=read'),
     `/container/envs/add list=${env} key=SOTA_LAN_CIDR value=${detect ? sourceIP : quote(sourceIP)}`,
-    add("/disk",`type=tmpfs slot=${ram} tmpfs-max-size=32M`),
+    add("/disk",`type=tmpfs slot=${ram} tmpfs-max-size=160M`),
     `:for n from=1 to=30 do={ :if ([:len [/file/find where name="${ram}" and type="disk"]]>0) do={ :break }; :delay 1s }`,
     fail(found("/file",`name="${ram}" and type="disk"`)+" = 0","RAM disk did not mount"),
     add("/interface/bridge","name=sota-link"),add("/interface/veth",`name=sota-veth0 address=${peer}/30 gateway=${gateway}`),
@@ -368,7 +383,10 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     ...(!hwid ? [`/container/envs/add list=${env} key=SOTA_MACHINE_ID value=$machine`] : []),
     ...Object.entries(vars).map(([k,v])=>`/container/envs/add list=${env} key=${k} value=${quote(v)}`),
     ...(fromRelease ? [`/tool/fetch url=${quote(releaseURL)} dst-path="sota-work/sota-arm64.tar" check-certificate=yes http-max-redirect-count=5`] : []),
-    add("/container",`${imageArg} name=sota-vpn envlist=${env} interface=sota-veth0 root-dir=${ram}/root layer-dir=${layers} dns=${dns} shm-size=16M tmpfs=/run/sota-core:256M:0700 logging=no start-on-boot=no`),
+    '/file/add name="sota-work/import" type=directory',
+    '/container/mounts/add list=sota-core-files src=sota-work/import dst=/import mode='+(fallback?'rw':'ro'),
+    ...(fallback?['/container/mounts/add list=sota-core-files src='+quote(fallback)+' dst=/fallback mode=ro']:[]),
+    add("/container",`${imageArg} name=sota-vpn envlist=${env} interface=sota-veth0 root-dir=${ram}/root layer-dir=${layers} dns=${dns} mountlists=sota-core-files shm-size=16M tmpfs=/run/sota-core:256M:0700 logging=no start-on-boot=no`),
     getContainer,
     ':for n from=1 to=180 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }',
     fail('![/container/get $c stopped]',"Container import failed; inspect the image and remove the partial installation"),
@@ -379,13 +397,14 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     // their address lists on RouterOS 7.24.6. Clear them before enabling policy.
     ...(hasDomain ? ["/ip/dns/cache/flush"] : []),
     ...(managed ? [attach("/ip/firewall/mangle",`chain=prerouting in-interface=${quote(lan)} src-address=${sourceIP} src-address-list=!${pause} dst-address-type=!local connection-nat-state=!dstnat action=jump jump-target=sota-policy`, 'chain="prerouting" and dynamic=no')] : [`:put "VPN next hop: ${peer} (sota-link)"`]),
+    ...(fallback?[add("/system/scheduler",'name=sota-weekly-fallback start-date=2024-01-01 start-time=03:00:00 interval=7d policy=read,write,policy,test,sensitive on-event="/system/script/run sota-weekly-fallback"')]:[]),
     add("/system/scheduler",`name=sota-on-boot start-time=startup interval=0 policy=read,write,test on-event=${quote(bootScript)}`),
     ':put "Sota installed"'
   ];
   const ownLayers = ':local ownLayers ([/system/script/get '+marker+' source] = ":return true")';
   const legacyLayers = "sota-image-layers";
   const layerGuard = fail('$ownLayers && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+layers+'" or layer-dir="'+layers+'")]] > 0)', "Another container uses the Sota layers; move it before uninstalling");
-  const cleanScripts = ':foreach action in={"check";"install";"start";"stop";"status";"servers";"reconfigure";"remove"} do={ :local file ("sota-" . $action . ".rsc"); :local id [/file/find where name=$file]; :local signature ("# Sota Gateway RouterOS v1 " . $action); :if ([:len $id]=1) do={ :if (([/file/get $id size] >= [:len $signature]) && (([/file/read file=$file offset=0 chunk-size=[:len $signature] as-value]->"data") = $signature)) do={ /file/remove $id } } }';
+  const cleanScripts = ':foreach action in={"check";"install";"start";"stop";"status";"servers";"reconfigure";"update-core";"import-core";"remove"} do={ :local file ("sota-" . $action . ".rsc"); :local id [/file/find where name=$file]; :local signature ("# Sota Gateway RouterOS v1 " . $action); :if ([:len $id]=1) do={ :if (([/file/get $id size] >= [:len $signature]) && (([/file/read file=$file offset=0 chunk-size=[:len $signature] as-value]->"data") = $signature)) do={ /file/remove $id } } }';
   const remove = [ownership,ownLayers,layerGuard,
     ...(input.legacyCleanup ? [fail('(!$ownLayers) && ([:len [/container/find where name!="sota-vpn" and (layer-dir="/'+legacyLayers+'" or layer-dir="'+legacyLayers+'")]] > 0)', "Another container uses the legacy layer directory")] : []),manual,`/system/scheduler/remove ${owned}`,
     `:if (${installedInterface} = 0) do={ /ip/firewall/mangle/remove ${owned}; ${startState} }`,
@@ -393,7 +412,9 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     `:if ([:len $c]>0) do={ ${stopProcess}; :for n from=1 to=60 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }; /container/remove $c; :for n from=1 to=60 do={ :if ([:len [/container/find where name="sota-vpn"]]=0) do={ :break }; :delay 1s }; :if ([:len [/container/find where name="sota-vpn"]]>0) do={ :error "Container removal still in progress" } }`,
     ...["/ip/dns/static","/ip/firewall/address-list","/ip/route","/routing/table","/ip/firewall/filter","/ip/firewall/nat","/ip/address","/interface/bridge/port","/interface/veth","/interface/bridge"].map(menu=>`${menu}/remove ${owned}`),
     `:if (${installedInterface} = 0) do={ ${[a,b].map(list=>`/ip/firewall/address-list/remove [find where list="${list}" and dynamic=yes]`).join("; ")} }`,
+    ':if ([:len [/container/envs/find where list="sota-vpn-env" and key="SOTA_WEEKLY_A"]]>0) do={ :local fm [/container/mounts/find where list="sota-core-files" and dst="/fallback"]; :if ([:len $fm]=1) do={ :local fd [/container/mounts/get $fm src]; :if ([:pick $fd 0 1]="/") do={ :set fd [:pick $fd 1 [:len $fd]] }; :foreach s in={"a";"b"} do={ /file/remove [find where name=($fd . "/sota-weekly-" . $s)] } } }',
     `/container/envs/remove [find where list="${env}"]`,
+    '/container/mounts/remove [find where list="sota-core-files"]',
     `/disk/remove [find where slot="${ram}" and ${tag}]`,
     `:if ($ownLayers) do={ /file/remove [find where name="${layers}"]; :if ([:len [/file/find where name="${layers}"]]>0) do={ :error "Layer directory still present; retry Uninstall" } }`,
     ...(input.legacyCleanup ? [`:if (!$ownLayers) do={ /file/remove [find where name="${legacyLayers}"]; :if ([:len [/file/find where name="${legacyLayers}"]]>0) do={ :error "Legacy layer directory still present" } }`] : []),
@@ -412,15 +433,46 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     blocks.push(block([ownership,...(input.autoClients ? [`:local lanCidr [/container/envs/get [find where list="${env}" and key="SOTA_LAN_CIDR"] value]`] : []),...install.slice(pos).filter(line=>line!==machineRow)]));
     return blocks.join("");
   }
+  // The container exports the connected engine into the RouterOS RAM disk.
+  // RouterOS writes the older slot, reads it back through the read-only mount,
+  // then persists its verified version and SHA-256 in the corresponding env.
+  const weekly = fallback ? block([ownership,getContainer,
+    ':if ([:len [/system/script/job/find where script="sota-weekly-fallback"]]>1) do={ :return true }',
+    ':if (![/container/get $c running]) do={ :return true }',
+    fail(found("/file",'name="sota-work" and type="disk"')+" != 1","Sota RAM disk unavailable"),
+    ':local fwClean do={ :foreach n in={"export";"release";"verified"} do={ /file/remove [find where name=("sota-work/import/sota-weekly-" . $n)] } }',
+    ':local fwBuild do={ :local p [:find $1 "+"]; :local q [:find $1 "/"]; :if (([:typeof $p]="nil") || ([:typeof $q]="nil")) do={ :return -1 }; :return [:tonum [:pick $1 ($p+1) $q]] }',
+    ':local fwVerify do={ /file/remove [find where name="sota-work/import/sota-weekly-verified"]; :local task ("/container/shell [find where name=sota-vpn] cmd=\\"/sota-ctl verify-weekly " . $1 . "\\" no-sh"); :execute script=$task; :for n from=1 to=120 do={ :local f [/file/find where name="sota-work/import/sota-weekly-verified"]; :if ([:len $f]=1) do={ :if ([/file/get $f contents]=$2) do={ :return true } }; :delay 500ms }; :return false }',
+    '$fwClean',
+    ':do {',
+    ':execute script="/container/shell [find where name=sota-vpn] cmd=\\"/sota-ctl export-weekly\\" no-sh"',
+    ':for n from=1 to=120 do={ :if ([:len [/file/find where name="sota-work/import/sota-weekly-release"]]=1) do={ :break }; :delay 500ms }',
+    ':local fwReady [/file/find where name="sota-work/import/sota-weekly-release"]; :if ([:len $fwReady]!=1) do={ :error "No connected verified engine to save" }',
+    ':local fwRelease [/file/get $fwReady contents]',
+    ':local fwA [/container/envs/find where list="sota-vpn-env" and key="SOTA_WEEKLY_A"]; :local fwB [/container/envs/find where list="sota-vpn-env" and key="SOTA_WEEKLY_B"]',
+    ':local fwAv [/container/envs/get $fwA value]; :local fwBv [/container/envs/get $fwB value]',
+    ':local fwNew [$fwBuild $fwRelease]; :local fwABuild [$fwBuild $fwAv]; :local fwBBuild [$fwBuild $fwBv]',
+    ':if (($fwNew < $fwABuild) || ($fwNew < $fwBBuild)) do={ :error "A newer fallback already exists" }',
+    ':local fwSaved false; :if ($fwAv=$fwRelease) do={ :set fwSaved [$fwVerify "a" $fwRelease] }; :if ((!$fwSaved) && ($fwBv=$fwRelease)) do={ :set fwSaved [$fwVerify "b" $fwRelease] }',
+    ':if (!$fwSaved) do={',
+    ':local fwSlot "a"; :local fwEnv $fwA; :if ($fwABuild > $fwBBuild) do={ :set fwSlot "b"; :set fwEnv $fwB }',
+    ':local fwDst ('+quote(fallback+'/sota-weekly-')+' . $fwSlot)',
+    '/file/remove [find where name=$fwDst]; /file/copy "sota-work/import/sota-weekly-export" name=$fwDst',
+    ':if (![$fwVerify $fwSlot $fwRelease]) do={ :error "Fallback readback failed" }',
+    '/container/envs/set $fwEnv value=$fwRelease; :put "Weekly fallback updated"',
+    '} else={ :put "Weekly fallback is current" }',
+    '} on-error={ $fwClean; :error "Weekly fallback failed; check available storage and the connected engine" }',
+    '$fwClean']) : null;
   const commands = {check:block(preflight),
     start:block([ownership,checkMode,...rememberMode("start"),getContainer,...startPolicy,startProcess]),
     stop:block([ownership,checkMode,...rememberMode("stop"),getContainer,...stopPolicy,stopProcess]),
     status:block([ownership,getContainer,':put ("Container running: " . [/container/get $c running])',
       `:if (${installedInterface} > 0) do={ :local endpoint [:tostr [/interface/veth/get [find where name="sota-veth0"] address]]; :put ("VPN next hop: " . [:pick $endpoint 0 [:find $endpoint "/"]] . " (sota-link)") } else={ :put ("Manual WAN override: " . ([:len [/ip/firewall/address-list/find where ${scope}]]>0)) }`,
       ':if ([/container/get $c running]) do={ /container/shell $c cmd="/sota-ctl details" no-sh }']),
+    ...Object.fromEntries(["update-core","import-core"].map(action=>[action,block([ownership,getContainer,':if (![/container/get $c running]) do={ :error "Start the container in VPN mode first" }','/container/shell $c cmd="/sota-ctl '+action+'" no-sh'])])),
     remove:block(remove)};
   if (!checkOnly) {
-    const controls = {...commands, ...input.management};
+    const controls = {...commands, ...input.management,"weekly-fallback":weekly};
     const markerPos = install.findIndex(line=>line.startsWith("/system/script/add name=sota-install-owner "));
     const entries = scriptNames.map(name=>{
       const source=quote(controls[name]).replaceAll("\n","\\n");
@@ -435,7 +487,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
 <script>
 function initConfigurator() {
   const $ = id => document.getElementById(id);
-  const fields = ["key","server","protocol","hwid","clients","lan","wan","link","dns","imageSource","repository","image","mode","include","exclude"];
+  const fields = ["key","server","protocol","hwid","clients","lan","wan","link","dns","imageSource","repository","image","fallback","packagePin","corePin","mode","include","exclude"];
   const buttons = [...document.querySelectorAll("[data-tab]")];
   const labels = [...document.querySelectorAll("[data-en]")].map(el => [el,el.textContent]);
   const hints = {
@@ -443,6 +495,8 @@ function initConfigurator() {
     install:["Выполните этот скрипт один раз. Он создаст команды в System → Scripts. Копия и скачанный файл содержат ключ подписки.","Run this script once. It creates the service controls under System → Scripts. The copied and downloaded script contains your subscription key."],
     start:["Новые соединения выбранных клиентов пойдут по правилам VPN.","New connections from the selected clients follow the VPN rules."],
     stop:["Возвращает клиентам обычный WAN до следующей загрузки.","Restores ordinary WAN for these clients until the next boot."],
+    "update-core":["Проверить CDN напрямую, затем через VPN. Результат в Статусе.","Check the CDN directly, then over VPN. See Status for the result."],
+    "import-core":["Загрузите пакет в Files → sota-work/import/sota.deb, затем выполните команду.","Upload the package to Files → sota-work/import/sota.deb, then run the command."],
     servers:["Показывает ID серверов, рекомендации Sota и задержку с роутера. ICMP — пинг, TCP — время подключения к порту 443, прочерк — замер недоступен.","Shows server IDs, Sota recommendations and latency from the router. ICMP is ping, TCP measures a connection to port 443, and a dash means no measurement."],
     reconfigure:["Запустите в интерактивном терминале WinBox или SSH. Enter оставляет значение. Настройки подключения вступают в силу при следующем запуске контейнера.","Run in an interactive WinBox or SSH terminal. Enter keeps the current value. Connection changes apply on the next container start."],
     status:["Показывает состояние туннеля, загрузку и версию ядра. Для проверки выхода откройте сервис проверки IP на выбранном клиенте.","Shows tunnel state, engine download status and version. Check the exit IP from a selected LAN client."],
@@ -515,7 +569,7 @@ function initConfigurator() {
     $("copy").disabled=$("download").disabled=!script;
     const hint=$("mode").value==="interface" ? manualHints[active] || hints[active] : hints[active];
     $("instruction").textContent=hint[lang==="ru"?0:1];
-    if (["start","stop","status","servers","reconfigure","remove"].includes(active)) $("instruction").textContent+=" "+phrase("В терминале: ","In the terminal: ")+"/system/script/run sota-"+active;
+    if (["start","stop","status","servers","reconfigure","update-core","import-core","remove"].includes(active)) $("instruction").textContent+=" "+phrase("В терминале: ","In the terminal: ")+"/system/script/run sota-"+active;
     if (large) {
       $("copy").disabled=true;
       $("instruction").textContent=phrase("Скачайте полный файл и выполните /import file-name=sota-install.rsc в WinBox. В окне показано начало сценария.","Download the full file and run /import file-name=sota-install.rsc in WinBox. The preview shows the start of the script.");

@@ -36,7 +36,7 @@ def build():
             if "not found" in deps: raise ValueError("missing native dependency of "+name)
             for p in re.findall(r"(/[^\s()]+)\s+\(0x", deps):
                 files[p.lstrip("/")] = (Path(p).read_bytes(),0o755)
-        dirs = {"run":0o755, "run/sota-core":0o700, "dev":0o755, "dev/shm":0o1777, "tmp":0o1777, "proc":0o555, "sys":0o555}
+        dirs = {"import":0o700, "fallback":0o700, "run":0o755, "run/sota-core":0o700, "dev":0o755, "dev/shm":0o1777, "tmp":0o1777, "proc":0o555, "sys":0o555}
         for p in files:
             for parent in Path(p).parents:
                 if str(parent)!=".": dirs.setdefault(str(parent),0o755)

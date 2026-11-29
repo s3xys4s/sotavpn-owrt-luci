@@ -166,6 +166,8 @@ func (src source) probeCore(ctx context.Context, path, dir string, c *Release) e
 type Prepared struct {
 	Release        Release
 	Previous, Path string
+	FromFallback   bool
+	ViaVPN         bool
 	Remember       bool
 }
 
@@ -177,13 +179,9 @@ func Prepare(ctx context.Context, executable, dest, scratch string) (Prepared, e
 // Fetch checks the native container release against its last verified in-memory
 // release (zero on cold start). An empty result path means the binary is current.
 func Fetch(ctx context.Context, arch, dir string, installed Release) (Prepared, error) {
-	src := arm64
-	switch arch {
-	case "arm64":
-	case "amd64":
-		src = source{x64CDN, "amd64", elf.EM_X86_64, x64Release}
-	default:
-		return Prepared{}, errors.New("unsupported engine architecture")
+	src, err := nativeSource(arch)
+	if err != nil {
+		return Prepared{}, err
 	}
 	return src.prepare(ctx, "", dir, dir, installed)
 }
@@ -238,6 +236,12 @@ func (src source) prepare(ctx context.Context, executable, dest, scratch string,
 		c.CoreHash = old
 		c.Runtime = installed.Runtime
 		return Prepared{Release: c, Previous: old, Remember: c.Build > installed.Build}, nil
+	}
+	if src.arch == "arm64" && c.Build == arm2228.Build {
+		if c.Version != arm2228.Version {
+			return Prepared{}, errSiteMetadata
+		}
+		c.PackageHash, c.CoreHash, c.Runtime = arm2228.PackageHash, arm2228.CoreHash, arm2228.Runtime
 	}
 	dir, err := os.MkdirTemp(scratch, "sota-update-")
 	if err != nil {

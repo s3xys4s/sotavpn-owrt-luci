@@ -14,7 +14,8 @@ import (
 	"time"
 )
 
-const coreExecutable = "/usr/libexec/sota/kittend"
+const coreExecutable = "/var/run/sota/kittend"
+const ramUpdateDir = "/var/run/sota/.core-update"
 const pendingCoreFile = "/var/run/sota/pending-core"
 
 type coreUpdateReport struct {
@@ -22,7 +23,12 @@ type coreUpdateReport struct {
 	Message string `json:"message,omitempty"`
 }
 
-var prepareCore = coreupdate.Prepare
+var prepareCore = func(ctx context.Context, exe, dest, scratch string) (coreupdate.Prepared, error) {
+	if err := coreupdate.CheckRAM(dest); err != nil {
+		return coreupdate.Prepared{}, err
+	}
+	return coreupdate.Prepare(ctx, exe, dest, scratch)
+}
 
 // Version strings can be reused by two upstream builds. Compare the running
 // process with the installed executable before recording activation.
@@ -137,16 +143,27 @@ func (a *app) installCore() (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 	dest := filepath.Join(filepath.Dir(coreExecutable), ".core-update")
-	candidate, err := prepareCore(ctx, coreExecutable, dest, "/tmp")
+	candidate, err := coreupdate.ViaWANThenVPN(ctx, func(attempt context.Context) (coreupdate.Prepared, error) {
+		return prepareCore(attempt, coreExecutable, dest, dest)
+	})
 	if err != nil {
 		return "", err
 	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	msg, err := a.applyPrepared(candidate)
+	if err == nil && candidate.ViaVPN {
+		msg += " (через Sota VPN)"
+	}
+	return msg, err
+}
+
+func (a *app) applyPrepared(candidate coreupdate.Prepared) (string, error) {
+	dest := ramUpdateDir
 	name, c, old := candidate.Path, candidate.Release, candidate.Previous
 	if name != "" {
 		defer os.Remove(name)
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
 	if current, e := coreupdate.HashFile(coreExecutable); e != nil || current != old {
 		return "", errors.New("Установленное ядро изменилось во время обновления")
 	}

@@ -2,6 +2,6 @@
   "luci-app-sota": {
     "description":"Sota Gateway",
     "read":{"ubus":{"sota":["status","logs","diagnostics","latency","servers","serverPings","network","readpart","refreshStatus"]}},
-    "write":{"ubus":{"sota":["key","connect","disconnect","restart","apply","writepart","refresh","updateCore","autoCore"]}}
+    "write":{"ubus":{"sota":["key","connect","disconnect","restart","apply","writepart","refresh","updateCore","autoCore","corePart","coreApply","coreCancel"]}}
   }
 }
