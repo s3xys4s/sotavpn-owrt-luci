@@ -138,6 +138,23 @@ try {
   const cidrsOnly = await previewInstall();
   assert.ok(!cidrsOnly.includes("/ip/dns/forwarders/add") && !fwdRows(cidrsOnly).length);
   await set("mode","list"); await set("exclude","api.example.org");
+  await run("const yt=document.getElementById('preset');yt.value='youtube-domains';yt.dispatchEvent(new Event('change'))");
+  const dnsCount = async () => Number((await run(byId("fwdCount")+".textContent")).replace(/\D/g,""));
+  const compactCount = await dnsCount();
+  assert.ok(compactCount > 0 && compactCount < 230);
+  await click("#compactDomains");
+  assert.ok((await dnsCount()) > 15000);
+  await click("#compactDomains");
+  await run("Array.from(document.querySelectorAll('#includeChosen button')).find(el=>el.textContent.includes('YouTube')).click()");
+  // A wildcard never matches its apex. A pair can use the native suffix rule.
+  await set("include","*.nest.test\na.nest.test\n*.x.nest.test\ncdn.test\n*.cdn.test\nkeep.shared.example");
+  await set("exclude","block.nest.test");
+  const nested = fwdRows(await previewInstall());
+  assert.ok(nested.some(row=>row.includes('name="cdn.test" match-subdomain=yes')));
+  assert.ok(nested.some(row=>row.includes("^.+[.]nest[.]test")) && !nested.some(row=>row.includes('name="nest.test"')));
+  assert.ok(nested.some(row=>row.includes("block[.]nest[.]test") && row.includes("address-list=sota-direct")));
+  assert.ok(nested.some(row=>row.includes('name="keep.shared.example"')) && !nested.some(row=>row.includes('name="a.nest.test"')));
+  await set("include","*.example.org\n198.51.100.0/24"); await set("exclude","api.example.org");
   assert.ok(rsc.indexOf("/ip/dns/cache/flush")>rsc.lastIndexOf("/ip/dns/static/add"));
   assert.ok(rsc.indexOf("/ip/dns/cache/flush")<rsc.indexOf("jump-target=sota-policy",rsc.indexOf("/ip/dns/cache/flush")));
   assert.ok(rsc.indexOf("^api[.]example[.]org")<rsc.indexOf("^.+[.]example[.]org"));

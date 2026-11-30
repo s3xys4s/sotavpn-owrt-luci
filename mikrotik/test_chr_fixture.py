@@ -17,7 +17,7 @@ def main(archive):
     call("/interface/bridge/port/add bridge=bridge interface=ether2")
     call('/ip/address/set [find where address="192.0.2.1/24"] interface=bridge')
     call("/ip/dns/set allow-remote-requests=yes")
-    call("/ip/dns/forwarders/add name=ci-user-dns dns-servers=10.0.2.3")
+    call("/ip/dns/forwarders/add name=ci-user-dns dns-servers=10.0.2.3 verify-doh-cert=yes")
     call("/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment=base-fasttrack")
     call('/file/add name=keep.txt type=file contents="baseline"')
     call('/file/add name=ci-fallback type=directory')
@@ -30,10 +30,11 @@ def check_forwarded_queries():
     # The ordinary router DNS cannot return these fixture answers. Only the
     # forwarder installed by the browser points to this LAN resolver.
     records = [("chatgpt.com", "203.0.113.73", "sota-include"),
+               ("new-edge.chatgpt.com", "203.0.113.76", "sota-include"),
                ("probe.example.com", "203.0.113.74", "sota-include"),
                ("www.example.com", "203.0.113.75", "sota-direct")]
     dns = subprocess.Popen(["ip", "netns", "exec", CLIENT_NS, "dnsmasq", "--keep-in-foreground",
-                            "--conf-file=", "--no-resolv", "--no-hosts", "--bind-interfaces",
+                            "--conf-file=", "--pid-file=", "--no-resolv", "--no-hosts", "--bind-interfaces",
                             "--listen-address="+LAN, "--local-ttl=120",
                             *["--host-record="+host+","+ip for host, ip, _ in records]])
     try:
@@ -123,10 +124,13 @@ def exercise(archive):
                 assert call(':put [:tostr [/ip/dns/forwarders/get [find where name="sota-dns"] dns-servers]]') == LAN
                 call('/ip/dns/set servers=10.0.2.3')
                 check_forwarded_queries()
+                assert call(':put [:len [/ip/dns/static/find where name="chatgpt.com" and match-subdomain=yes and forward-to="sota-dns"]]') == "1"
             else:
                 fwd = '[/ip/dns/forwarders/find where name="sota-dns"]'
                 assert call(f':put [:tostr [/ip/dns/forwarders/get {fwd} doh-servers]]') == "https://resolver.test/dns-query"
-                assert call(f':put [/ip/dns/forwarders/get {fwd} verify-doh-cert]') == "true"
+                # 7.24.6 omits the effective default yes from get/print.
+                reference = '[/ip/dns/forwarders/find where name="ci-user-dns"]'
+                assert call(f':put ([/ip/dns/forwarders/get {fwd} verify-doh-cert] = [/ip/dns/forwarders/get {reference} verify-doh-cert])') == "true"
                 assert call(f':put [:len [/ip/dns/forwarders/get {fwd} dns-servers]]') == "0"
                 call('/ip/dns/set use-doh-server=""')
             wait(lambda: call(':put [:len [/file/find where name="sota-routeros-arm64.tar"]]') == ("0" if case=="full" else "1"),30)

@@ -42,9 +42,11 @@ a{color:var(--green)}
 <label class="wide tick" id="autoClientBox"><input id="autoClients" type="checkbox" checked><span data-en="Detect the client subnet from the LAN interface at installation">Определить подсеть клиентов по LAN-интерфейсу при установке</span></label>
 <label class="wide" id="manualClientBox"><span data-en="Client IPv4 address or subnet">IPv4-адрес или подсеть клиентов</span><input id="clients" value="192.168.88.0/24" spellcheck="false"></label>
 <div class="wide" id="includeBox" hidden><label><span data-en="VPN destinations">Назначения для VPN</span><textarea id="include" rows="3" spellcheck="false" placeholder="1.1.1.1/32&#10;*.example.com"></textarea></label>
-<div class="tools"><select id="preset" aria-label="VPN"><option value="" data-en="Add a service list…">Добавить список сервиса…</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="include"></label></div><div id="includeChosen" class="chosen"></div></div>
+<div class="tools"><select id="preset" aria-label="VPN"><option value="" data-en="Add a service list…">Добавить список сервиса…</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="include"></label></div><div id="includeChosen" class="chosen"></div>
+<label class="tick" id="compactBox" hidden><input type="checkbox" id="compactDomains" checked><span data-en="Group service subdomains in built-in lists (includes future hosts, e.g. *.googlevideo.com)">Объединять поддомены сервисов во встроенных списках, включая новые узлы (например, *.googlevideo.com)</span></label></div>
 <details class="wide" id="excludeBox"><summary data-en="Direct exceptions">Исключения для прямого доступа</summary><label class="tight"><span data-en="Use WAN for these destinations">Через WAN для этих назначений</span><textarea id="exclude" rows="3" spellcheck="false" placeholder="203.0.113.0/24&#10;example.com"></textarea></label><div class="tools"><select id="bypassPreset" aria-label="WAN"><option value="" data-en="Add an exception list…">Добавить список исключений…</option></select><label class="file"><span data-en="Import .txt">Загрузить .txt</span><input type="file" accept=".txt,text/plain" data-target="exclude"></label></div><div id="excludeChosen" class="chosen"></div></details></div>
 <p class="hint tight" id="rulesHint" data-en="One IPv4/CIDR or domain per line. *.example.com matches subdomains. Clients must use the router for DNS-based rules. Local networks use WAN routing; IPv6 keeps its current policy.">По одному IPv4/CIDR или домену на строку. *.example.com охватывает поддомены. Для доменных правил DNS клиентов должен указывать на роутер. Локальные сети и IPv6 сохраняют обычную маршрутизацию.</p></section>
+<p class="hint" id="fwdCount" hidden></p>
 <details class="part"><summary data-en="Router and image">Роутер и образ</summary><div class="grid tight">
 <label id="lanBox"><span data-en="LAN interface">Интерфейс LAN</span><input id="lan" value="bridge"></label>
 <label id="wanBox"><span data-en="WAN interface">Интерфейс WAN</span><input id="wan" value="ether1"></label>
@@ -209,7 +211,7 @@ function network(value) {
   return {first, last:first+size-1, bits, text:address(first)+"/"+bits};
 }
 
-function createCommands(input, lang = "ru", checkOnly = false) {
+function createCommands(input, lang = "ru", checkOnly = false, counts = {}) {
   const message = (ru, en) => lang === "ru" ? ru : en;
   function requireValue(condition, ru, en) {
     if (!condition) throw Error(message(ru, en));
@@ -384,20 +386,42 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     const cmd = add(menu,args);
     return `:local anchors [${menu}/find where ${selector}]; :if ([:len $anchors]>0) do={ ${cmd} place-before=[:pick $anchors 0] } else={ ${cmd} }`;
   };
-  const includeWildcards = include.filter(s=>s.startsWith("*.")).map(s=>s.slice(1));
+  const wildcardRoots = entries => new Set(entries.filter(s=>s.startsWith("*.")).map(s=>s.slice(2)));
+  function underWildcard(host, roots) {
+    for (let dot=host.indexOf("."); dot>=0; dot=host.indexOf(".",dot+1)) {
+      if (roots.has(host.slice(dot+1))) return true;
+    }
+    return false;
+  }
+  const includeWildcards = wildcardRoots(include), directWildcards = wildcardRoots(exclude);
+  const directParents = new Set();
+  for (const entry of exclude) {
+    if (network(entry)) continue;
+    const host = entry.replace(/^\*\./,"");
+    for (let dot=host.indexOf("."); dot>=0; dot=host.indexOf(".",dot+1)) directParents.add(host.slice(dot+1));
+  }
   function destinations(entries, list) {
-    return entries.map(s => {
+    const roots = wildcardRoots(entries), all = new Set(entries);
+    return entries.flatMap(s => {
       if (network(s)) return add("/ip/firewall/address-list",`list=${list} address=${s}`);
-      const pattern = s.startsWith("*.") ? ".+[.]"+s.slice(2).replaceAll(".","[.]") : s.replaceAll(".","[.]");
-      const overlapsWildcard = list === b && includeWildcards.some(suffix=>s.endsWith(suffix));
-      const selector = s.startsWith("*.") || overlapsWildcard ? "regexp="+quote("^"+pattern+"$") : "name="+quote(s);
+      const wildcard = s.startsWith("*."), host = wildcard ? s.slice(2) : s;
+      if (underWildcard(host,roots) || (!wildcard && roots.has(host))) return [];
+      const apexAndChildren = wildcard && all.has(host);
+      const overlaps = list === b ? underWildcard(host,includeWildcards) : directParents.has(host);
+      let selector = "name="+quote(host);
+      if (apexAndChildren && !overlaps) selector += " match-subdomain=yes";
+      else if (wildcard || overlaps) {
+        const prefix = apexAndChildren ? "(.+[.])?" : wildcard ? ".+[.]" : "";
+        selector = "regexp="+quote("^"+prefix+host.replaceAll(".","[.]")+"$");
+      }
       return add("/ip/dns/static",`${selector} type=FWD forward-to=${quote(fwdTarget)} disabled=no address-list=${list}`);
     });
   }
   const vars = {...(fallback ? {SOTA_WEEKLY_A:"",SOTA_WEEKLY_B:""} : {}),...(input.packagePin ? {SOTA_TRUSTED_PACKAGE_SHA256:input.packagePin} : {}),...(input.corePin ? {SOTA_TRUSTED_CORE_SHA256:input.corePin} : {}),SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_AUTOSTART:boot?"1":"0",...(!managed ? {SOTA_ROUTE_MODE:"interface"} : {})};
   const privateNets = ["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.168.0.0/16","224.0.0.0/4","240.0.0.0/4",...(!input.autoClients?[sourceIP]:[]),link.text];
   const directRules = new Set([...privateNets,...exclude]);
-  const routeCommands = managed ? [...destinations([...directRules],b),...destinations(include.filter(s=>!directRules.has(s)),a)] : [];
+  const routeCommands = managed ? [...destinations([...directRules],b),...destinations(include.filter(s=>!directRules.has(s) && !underWildcard(s.replace(/^\*\./,""),directWildcards)),a)] : [];
+  counts.fwd = routeCommands.filter(cmd=>cmd.startsWith("/ip/dns/static/add ")).length;
   const install = [
     ...preflight,
     ...(!hwid ? [
@@ -556,6 +580,25 @@ function initConfigurator() {
     remove:["Удаляет контейнер, его интерфейсы и служебные файлы. Удалите собственные маршруты через контейнер отдельно.","Removes the container, its interfaces and service files. Remove your own routes through the container separately."]
   };
   const catalog = new Map(JSON.parse($("preset-data").textContent));
+  // Group only service-specific DNS zones. Shared providers such as google.com,
+  // googleapis.com and Akamai keep the exact hosts from the upstream snapshot.
+  const serviceZones = {
+    youtube:["googlevideo.com","youtube.com","ytimg.com"],
+    discord:["discord.gg","discord.media","discordapp.net","discord.com","discordapp.com"],
+    instagram:["cdninstagram.com","instagram.com"],
+    meta:["whatsapp.net","whatsapp.com","facebook.com","fbcdn.net","fbsbx.com"],
+    twitter:["twitter.com","twimg.com","x.com"],
+    chatgpt:["chatgpt.com","openai.com","oaistatic.com"]
+  };
+  const compactCatalog = new Map();
+  for (const [service,zones] of Object.entries(serviceZones)) {
+    const id = service+"-domains", rows = new Set();
+    for (const host of catalog.get(id).split("\n")) {
+      const zone = zones.find(root=>host.endsWith("."+root));
+      rows.add(zone ? "*."+zone : host);
+    }
+    compactCatalog.set(id,[...rows].join("\n"));
+  }
   const names = {youtube:"YouTube",discord:"Discord",meta:"Meta",instagram:"Instagram",twitter:"Twitter / X",chatgpt:"ChatGPT",telegram:"Telegram"};
   const selected = {include:new Set(),exclude:new Set()};
   const systemTheme = matchMedia("(prefers-color-scheme: dark)");
@@ -599,7 +642,8 @@ function initConfigurator() {
   }
   const values = () => {
     const v=Object.fromEntries(fields.map(id=>[id,$(id).value.trim()]));
-    for(const side of ["include","exclude"]) v[side]=[v[side],...Array.from(selected[side],id=>catalog.get(id))].join("\n");
+    for(const side of ["include","exclude"]) v[side]=[v[side],...Array.from(selected[side],id=>
+      ($("compactDomains").checked && compactCatalog.has(id)) ? compactCatalog.get(id) : catalog.get(id))].join("\n");
     return {...v,autoClients:$("autoClients").checked,management:{servers:$("servers-rsc").textContent.trim(),reconfigure:$("reconfigure-rsc").textContent.trim()},boot:$("boot").checked,consume:$("consume").checked,legacyCleanup:$("legacyCleanup").checked};
   };
   renderLists();
@@ -641,16 +685,20 @@ function initConfigurator() {
     $("consumeBox").hidden=$("imageSource").value!=="file";
     $("archiveBox").hidden=$("imageSource").value!=="file";
     $("includeBox").hidden=$("mode").value!=="list";
+    $("compactBox").hidden=![...selected.include].some(id=>compactCatalog.has(id));
+    const counts = {};
     $("error").textContent="";
     try {
-      outputs=createCommands(values(),lang,!full);
+      outputs=createCommands(values(),lang,!full,counts);
       generated=full;
       if (selectTab || !outputs[active]) active=full?"install":"check";
     } catch(err) {
       generated=false; active="check";
-      try { outputs=createCommands(values(),lang,true); } catch { outputs={}; }
+      try { outputs=createCommands(values(),lang,true,counts); } catch { outputs={}; }
       $("error").textContent=err.message;
     }
+    $("fwdCount").hidden=manual || counts.fwd === undefined;
+    if (counts.fwd !== undefined) $("fwdCount").textContent=phrase("Записей DNS FWD","DNS FWD records")+" · "+counts.fwd.toLocaleString(lang);
     for (const name of ["servers","reconfigure"]) outputs[name]=$(name+"-rsc").textContent.trim()+"\n";
     preview();
   }
@@ -659,7 +707,7 @@ function initConfigurator() {
     $(id).value=rows.join("\n");
     update();
   }
-  $("settings").addEventListener("input", event=>{ if (fields.includes(event.target.id)||["boot","consume","autoClients"].includes(event.target.id)) update(); });
+  $("settings").addEventListener("input", event=>{ if (fields.includes(event.target.id)||["boot","consume","autoClients","compactDomains"].includes(event.target.id)) update(); });
   $("settings").addEventListener("submit", event=>{
     event.preventDefault();
     update(true);

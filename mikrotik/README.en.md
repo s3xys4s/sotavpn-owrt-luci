@@ -41,6 +41,8 @@ New installations pass the RouterBOARD serial number or CHR system ID as the Lin
 
 The generator targets one installation on ARM64 RouterOS 7.24.x or newer in the 7.x series, with the Container package and container and scheduler device modes enabled.
 
+Built-in domain presets group service subdomains by default. Thousands of YouTube hosts under `googlevideo.com`, for example, become one rule that also covers new hosts. Shared domains such as `google.com` keep their individual entries. Clear the grouping checkbox to use the exact snapshot. The DNS FWD count includes direct exceptions. Manual and imported rules retain their specified names and wildcards.
+
 Domain routing requires clients to query this MikroTik for DNS. The installer sets `forward-to` on every FWD entry, including direct exceptions. By default it creates `sota-dns` and copies the router’s DoH URL and certificate verification setting at installation. With no DoH configured, it uses the static DNS servers or, if empty, the dynamic ones. If your ISP changes its DNS servers, update `sota-dns` under **IP → DNS → Forwarders**. You can also enter a DNS server IPv4 address or the name of an existing forwarder in the configurator. For an older installation, select an existing forwarder such as `my-dns` and apply it to the Sota entries without reinstalling:
 
 ```routeros
