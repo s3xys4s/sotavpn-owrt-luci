@@ -47,12 +47,12 @@ def ns(*args, timeout=30):
     return p.stdout.strip()
 
 
-def dns_addresses(host):
+def dns_addresses(host, resolver=ROUTER):
     token = secrets.randbelow(65536)
     question = b"".join(bytes([len(label)]) + label.encode("ascii") for label in host.split(".")) + b"\x00"
     query = struct.pack("!6H", token, 0x100, 1, 0, 0, 0) + question + struct.pack("!HH", 1, 1)
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-        sock.connect((ROUTER,53)); sock.settimeout(6)
+        sock.connect((resolver,53)); sock.settimeout(6)
         sock.send(query); reply = sock.recv(4096)
     tx, flags, qn, answers, _, _ = struct.unpack_from("!6H",reply)
     if tx != token or not flags & 0x8000 or flags & 15 or qn != 1:
@@ -371,5 +371,5 @@ def receive_cases(requested):
 if __name__=="__main__":
     os.umask(0o077)
     if sys.argv[1:2]==["receive"]: receive_cases(sys.argv[2:])
-    elif sys.argv[1:2]==["dns"]: print(json.dumps(dns_addresses(sys.argv[2])))
+    elif sys.argv[1:2]==["dns"]: print(json.dumps(dns_addresses(*sys.argv[2:])))
     else: main(sys.argv[1:] or ["full",*["service-"+service for service in HOSTS],"combined","interface","vless","hysteria2"])

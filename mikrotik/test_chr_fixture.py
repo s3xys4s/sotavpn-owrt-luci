@@ -6,7 +6,9 @@ import subprocess
 import sys
 
 from router import LAB, call, wait
-from test_clean_install import BOX, CASES, CLIENT_NS, LAN, empty, ns, run_download, upload
+from test_clean_install import BOX, CASES, CLIENT_NS, ROUTER, empty, ns, run_download, upload
+
+DNS_FIXTURE = "192.0.2.53"
 
 
 def main(archive):
@@ -17,6 +19,7 @@ def main(archive):
     call("/interface/bridge/port/add bridge=bridge interface=ether2")
     call('/ip/address/set [find where address="192.0.2.1/24"] interface=bridge')
     call("/ip/dns/set allow-remote-requests=yes")
+    ns("ip", "addr", "add", DNS_FIXTURE+"/24", "dev", "lan0")
     call("/ip/dns/forwarders/add name=ci-user-dns dns-servers=10.0.2.3 verify-doh-cert=yes")
     call("/ip/firewall/filter/add chain=forward action=fasttrack-connection connection-state=established,related comment=base-fasttrack")
     call('/file/add name=keep.txt type=file contents="baseline"')
@@ -35,12 +38,16 @@ def check_forwarded_queries():
                ("www.example.com", "203.0.113.75", "sota-direct")]
     dns = subprocess.Popen(["ip", "netns", "exec", CLIENT_NS, "dnsmasq", "--keep-in-foreground",
                             "--conf-file=", "--pid-file=", "--no-resolv", "--no-hosts", "--bind-interfaces",
-                            "--listen-address="+LAN, "--local-ttl=120",
+                            "--listen-address="+DNS_FIXTURE, "--local-ttl=120", "--log-queries", "--log-facility=-",
                             *["--host-record="+host+","+ip for host, ip, _ in records]])
     try:
+        def answer(host, resolver):
+            result = ns(sys.executable, str(Path(__file__).with_name("test_clean_install.py")), "dns", host, resolver)
+            return json.loads(result)
+        wait(lambda: answer(records[0][0], DNS_FIXTURE) == [records[0][1]], 15)
         for host, ip, target in records:
-            result = ns(sys.executable, str(Path(__file__).with_name("test_clean_install.py")), "dns", host)
-            assert json.loads(result) == [ip], (host, result)
+            print("Checking LAN DNS for", host, flush=True)
+            wait(lambda: answer(host, ROUTER) == [ip], 25)
             other = "sota-direct" if target == "sota-include" else "sota-include"
             for name, count in [(target, "1"), (other, "0")]:
                 assert call(f':put [:len [/ip/firewall/address-list/find where list="{name}" and address={ip} and dynamic=yes]]') == count, (host, name)
@@ -116,12 +123,12 @@ def exercise(archive):
             call("/ip/dns/forwarders/add name=sota-dns dns-servers=10.0.2.3")
             assert "sota-dns already exists" in run_download(case, "check", success=False)
             call('/ip/dns/forwarders/remove [find where name="sota-dns"]')
-            call("/ip/dns/set servers="+LAN)
+            call("/ip/dns/set servers="+DNS_FIXTURE)
         run_download(case, "check")
         run_download(case, "install")
         try:
             if case == "combined":
-                assert call(':put [:tostr [/ip/dns/forwarders/get [find where name="sota-dns"] dns-servers]]') == LAN
+                assert call(':put [:tostr [/ip/dns/forwarders/get [find where name="sota-dns"] dns-servers]]') == DNS_FIXTURE
                 call('/ip/dns/set servers=10.0.2.3')
                 check_forwarded_queries()
                 assert call(':put [:len [/ip/dns/static/find where name="chatgpt.com" and match-subdomain=yes and forward-to="sota-dns"]]') == "1"
