@@ -115,6 +115,29 @@ try {
   await until(()=>run("typeof window.copiedScript==='string'"));
   assert.equal(await run("window.copiedScript"),rsc);
   assert.ok(rsc.includes("address=198.51.100.0/24") && rsc.includes("address=91.108.56.0/22"));
+  const fwdRows = script => script.split("\n").filter(row=>row.startsWith("/ip/dns/static/add "));
+  assert.ok(fwdRows(rsc).length>=2 && fwdRows(rsc).every(row=>row.includes('type=FWD forward-to="sota-dns"')));
+  assert.ok(rsc.indexOf('/ip/dns/forwarders/add name="sota-dns"')<rsc.indexOf("/ip/dns/static/add"));
+  assert.ok(rsc.includes("doh-servers=$sotaDoh verify-doh-cert=[/ip/dns/get verify-doh-cert]") && rsc.includes("dns-servers=$sotaDns"));
+  async function previewInstall() {
+    await run(byId("settings")+".requestSubmit()");
+    return run(byId("preview")+".textContent");
+  }
+  await set("forwarder","192.0.2.53");
+  assert.ok((await previewInstall()).includes('/ip/dns/forwarders/add name="sota-dns" dns-servers=192.0.2.53'));
+  await set("forwarder","branch-doh");
+  const reused = await previewInstall();
+  assert.ok(reused.includes('name="branch-doh" and disabled=no') && !reused.includes("/ip/dns/forwarders/add"));
+  assert.ok(fwdRows(reused).length && fwdRows(reused).every(row=>row.includes('forward-to="branch-doh"')));
+  await set("forwarder","999.0.1.1"); await previewInstall();
+  assert.ok(await run("document.querySelector('[data-tab=install]').disabled"));
+  await set("forwarder",""); await set("mode","all");
+  const exceptionsOnly = await previewInstall();
+  assert.ok(fwdRows(exceptionsOnly).some(row=>row.includes('forward-to="sota-dns"') && row.includes("address-list=sota-direct")));
+  await set("exclude","192.0.2.0/24");
+  const cidrsOnly = await previewInstall();
+  assert.ok(!cidrsOnly.includes("/ip/dns/forwarders/add") && !fwdRows(cidrsOnly).length);
+  await set("mode","list"); await set("exclude","api.example.org");
   assert.ok(rsc.indexOf("/ip/dns/cache/flush")>rsc.lastIndexOf("/ip/dns/static/add"));
   assert.ok(rsc.indexOf("/ip/dns/cache/flush")<rsc.indexOf("jump-target=sota-policy",rsc.indexOf("/ip/dns/cache/flush")));
   assert.ok(rsc.indexOf("^api[.]example[.]org")<rsc.indexOf("^.+[.]example[.]org"));
@@ -154,7 +177,7 @@ try {
   assert.equal(await run(byId("error")+".textContent"),"");
   assert.ok(await run(byId("instruction")+".textContent.includes('/import')"));
   await set("mode","interface");
-  for (const id of ["includeBox","excludeBox","manualClientBox","autoClientBox","lanBox","wanBox"])
+  for (const id of ["includeBox","excludeBox","manualClientBox","autoClientBox","lanBox","wanBox","forwarderBox"])
     assert.ok(await run(byId(id)+".hidden"),id);
   await set("clients","unused"); await set("lan",""); await set("wan","");
   await set("exclude","irrelevant / invalid rule"); await set("link","172.28.14.4/30");
@@ -164,7 +187,7 @@ try {
   await click("#copy");
   const manual=await run("window.copiedScript");
   for (const token of ["/ip/route/add","/routing/table/add","/routing/rule/add","/ip/firewall/nat/add",
-      "/ip/firewall/mangle/add","/ip/firewall/filter/add","/ip/firewall/address-list/add","/ip/dns/static/add","/ip/dns/cache/flush","Missing interface:"])
+      "/ip/firewall/mangle/add","/ip/firewall/filter/add","/ip/firewall/address-list/add","/ip/dns/static/add","/ip/dns/forwarders/add","/ip/dns/cache/flush","Missing interface:"])
     assert.ok(!manual.includes(token),token);
   assert.match(manual,/key=SOTA_LAN_CIDR value="0\.0\.0\.0\/0"/);
   assert.ok(manual.includes('key=SOTA_ROUTE_MODE value="interface"') && manual.includes('address=172.28.14.6/30'));

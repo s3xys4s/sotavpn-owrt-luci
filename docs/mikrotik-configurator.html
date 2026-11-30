@@ -50,6 +50,7 @@ a{color:var(--green)}
 <label id="wanBox"><span data-en="WAN interface">Интерфейс WAN</span><input id="wan" value="ether1"></label>
 <label><span data-en="Container subnet (/30)">Подсеть контейнера (/30)</span><input id="link" value="172.29.63.0/30"></label>
 <label><span data-en="Container DNS (IPv4)">DNS контейнера (IPv4)</span><input id="dns" value="1.1.1.1"></label>
+<label id="forwarderBox" class="wide"><span data-en="DNS forwarder for domain rules">DNS-форвардер для доменных правил</span><input id="forwarder" placeholder="192.168.1.53 / my-dns" spellcheck="false"><span class="hint" data-en="Leave blank to copy the router’s current DoH or DNS servers into sota-dns at installation. You can also enter a DNS server IPv4 address or the name of an existing RouterOS forwarder.">Оставьте пустым, чтобы при установке скопировать текущий DoH или DNS роутера в sota-dns. Можно указать IPv4 DNS-сервера или имя существующего форвардера RouterOS.</span></label>
 <label class="wide"><span data-en="Image source">Источник образа</span><select id="imageSource"><option value="release" data-en="Project website · download on the router">Сайт проекта · скачать на роутере</option><option value="hub">Docker Hub</option><option value="file" data-en="Local .tar in WinBox Files">Локальный .tar в WinBox Files</option></select></label>
 <details class="wide"><summary data-en="Engine recovery">Восстановление ядра</summary>
 <label><span data-en="Existing fallback directory in Files (optional)">Каталог резерва в Files (необязательно)</span><input id="fallback" placeholder="flash/sota-fallback"></label>
@@ -273,9 +274,30 @@ function createCommands(input, lang = "ru", checkOnly = false) {
   const gateway = address(link.first+1), peer = address(link.first+2);
   const sourceIP = managed ? (detect ? "$lanCidr" : source.text) : "0.0.0.0/0";
   const hasDomain = [...include,...exclude].some(s => !network(s));
+  const forwarder = (input.forwarder || "").trim();
+  const forwarderIP = ipv4(forwarder);
+  const namedForwarder = forwarder && forwarderIP === null;
+  requireValue(!hasDomain || !forwarder || forwarderIP > 0 ||
+    (namedForwarder && !/^[\d.]+$/.test(forwarder) && /^[a-zA-Z0-9_-][a-zA-Z0-9_. -]{0,62}$/.test(forwarder)),
+    "Укажите IPv4 DNS-сервера или имя форвардера RouterOS.", "Enter a DNS server IPv4 address or a RouterOS forwarder name.");
+  const fwdTarget = namedForwarder ? forwarder : "sota-dns";
   const block = lines => "{\n"+lines.join("\n")+"\n}\n";
   const fail = (expr, reason) => `:if (${expr}) do={ :error ${quote(reason)} }`;
   const found = (path, clause) => `[:len [${path}/find where ${clause}]]`;
+  const fwdMenu = "/ip/dns/forwarders";
+  const fwdName = "name="+quote(fwdTarget);
+  const fwdChecks = hasDomain ? [
+    fail('![/ip/dns/get allow-remote-requests]', "Domain rules require the router to serve DNS to LAN clients"),
+    namedForwarder
+      ? fail(found(fwdMenu,fwdName+" and disabled=no")+" != 1", "DNS forwarder missing or disabled: "+forwarder)
+      : fail(found(fwdMenu,fwdName)+" > 0", "sota-dns already exists; enter its name to reuse it or select another existing forwarder"),
+    ...(!forwarder ? [
+      ':local sotaDoh [/ip/dns/get use-doh-server]',
+      ':local sotaDns [/ip/dns/get servers]',
+      ':if ([:len $sotaDns] = 0) do={ :set sotaDns [/ip/dns/get dynamic-servers] }',
+      fail('([:len $sotaDoh] = 0) && ([:len $sotaDns] = 0)', "Router has no upstream DNS; enter a DNS server or an existing forwarder")
+    ] : [])
+  ] : [];
   const scope = `list="${pause}" and dynamic=yes`;
   const scriptNames=["start","stop","status","servers","reconfigure","update-core","import-core",...(fallback?["weekly-fallback"]:[]),"remove"];
   const detectClients = [
@@ -302,7 +324,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       fail(["docker.io","registry-1.docker.io","https://docker.io","https://docker.io/","https://registry-1.docker.io","https://registry-1.docker.io/"]
         .map(host => '($reg != '+quote(host)+')').join(" && "), "Choose Docker Hub in Container Settings or use a local .tar")
     ] : fromRelease ? [fail('![/system/device-mode/get fetch]', "Enable fetch in device-mode or choose another image source")] : [fail(found("/file","name="+quote(image))+" = 0","Upload the ARM64 .tar to Files: "+image)]),
-    ...(hasDomain ? [fail('![/ip/dns/get allow-remote-requests]', "Domain rules require the router to serve DNS to LAN clients")] : []),
+    ...fwdChecks,
     ':put "Router prerequisites OK"'
   ];
   const marker = '[find where name="sota-install-owner" and '+tag+']';
@@ -369,8 +391,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       const pattern = s.startsWith("*.") ? ".+[.]"+s.slice(2).replaceAll(".","[.]") : s.replaceAll(".","[.]");
       const overlapsWildcard = list === b && includeWildcards.some(suffix=>s.endsWith(suffix));
       const selector = s.startsWith("*.") || overlapsWildcard ? "regexp="+quote("^"+pattern+"$") : "name="+quote(s);
-      // Use RouterOS's current forwarder, including its DoH configuration.
-      return add("/ip/dns/static",`${selector} type=FWD disabled=no address-list=${list}`);
+      return add("/ip/dns/static",`${selector} type=FWD forward-to=${quote(fwdTarget)} disabled=no address-list=${list}`);
     });
   }
   const vars = {...(fallback ? {SOTA_WEEKLY_A:"",SOTA_WEEKLY_B:""} : {}),...(input.packagePin ? {SOTA_TRUSTED_PACKAGE_SHA256:input.packagePin} : {}),...(input.corePin ? {SOTA_TRUSTED_CORE_SHA256:input.corePin} : {}),SOTA_ACCESS_KEY:key,SOTA_SERVER_ID:server,...(hwid ? {SOTA_HWID:hwid} : {}),SOTA_PROTOCOL:protocol,SOTA_AUTOSTART:boot?"1":"0",...(!managed ? {SOTA_ROUTE_MODE:"interface"} : {})};
@@ -385,6 +406,9 @@ function createCommands(input, lang = "ru", checkOnly = false) {
       fail('$machine = ""', "Router identifier unavailable; enter a previously registered HWID")
     ] : []),
     add("/system/script",'name=sota-install-owner source=":return true" policy=read'),
+    ...(hasDomain && !namedForwarder ? [forwarder
+      ? add(fwdMenu,fwdName+" dns-servers="+forwarder)
+      : `:if ([:len $sotaDoh] > 0) do={ ${add(fwdMenu,fwdName+" doh-servers=$sotaDoh verify-doh-cert=[/ip/dns/get verify-doh-cert]")} } else={ ${add(fwdMenu,fwdName+" dns-servers=$sotaDns")} }`] : []),
     `/container/envs/add list=${env} key=SOTA_LAN_CIDR value=${detect ? sourceIP : quote(sourceIP)}`,
     add("/disk",`type=tmpfs slot=${ram} tmpfs-max-size=160M`),
     `:for n from=1 to=30 do={ :if ([:len [/file/find where name="${ram}" and type="disk"]]>0) do={ :break }; :delay 1s }`,
@@ -433,6 +457,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
     getContainer,
     `:if ([:len $c]>0) do={ ${stopProcess}; :for n from=1 to=60 do={ :if ([/container/get $c stopped]) do={ :break }; :delay 1s }; /container/remove $c; :for n from=1 to=60 do={ :if ([:len [/container/find where name="sota-vpn"]]=0) do={ :break }; :delay 1s }; :if ([:len [/container/find where name="sota-vpn"]]>0) do={ :error "Container removal still in progress" } }`,
     ...["/ip/dns/static","/ip/firewall/address-list","/ip/route","/routing/table","/ip/firewall/filter","/ip/firewall/nat","/ip/address","/interface/bridge/port","/interface/veth","/interface/bridge"].map(menu=>`${menu}/remove ${owned}`),
+    `:if ([:len [/ip/dns/static/find where forward-to="sota-dns"]] = 0) do={ ${fwdMenu}/remove [find where name="sota-dns" and ${tag}] }`,
     `:if (${installedInterface} = 0) do={ ${[a,b].map(list=>`/ip/firewall/address-list/remove [find where list="${list}" and dynamic=yes]`).join("; ")} }`,
     ':if ([:len [/container/envs/find where list="sota-vpn-env" and key="SOTA_WEEKLY_A"]]>0) do={ :local fm [/container/mounts/find where list="sota-core-files" and dst="/fallback"]; :if ([:len $fm]=1) do={ :local fd [/container/mounts/get $fm src]; :if ([:pick $fd 0 1]="/") do={ :set fd [:pick $fd 1 [:len $fd]] }; :foreach s in={"a";"b"} do={ /file/remove [find where name=($fd . "/sota-weekly-" . $s)] } } }',
     `/container/envs/remove [find where list="${env}"]`,
@@ -510,7 +535,7 @@ function createCommands(input, lang = "ru", checkOnly = false) {
 <script>
 function initConfigurator() {
   const $ = id => document.getElementById(id);
-  const fields = ["key","server","protocol","hwid","clients","lan","wan","link","dns","imageSource","repository","image","fallback","packagePin","corePin","mode","include","exclude"];
+  const fields = ["key","server","protocol","hwid","clients","lan","wan","link","dns","forwarder","imageSource","repository","image","fallback","packagePin","corePin","mode","include","exclude"];
   const buttons = [...document.querySelectorAll("[data-tab]")];
   const labels = [...document.querySelectorAll("[data-en]")].map(el => [el,el.textContent]);
   const hints = {
@@ -601,7 +626,7 @@ function initConfigurator() {
   }
   function update(full=false, selectTab=true) {
     const manual=$("mode").value==="interface";
-    for (const id of ["autoClientBox","lanBox","wanBox","excludeBox","rulesHint"]) $(id).hidden=manual;
+    for (const id of ["autoClientBox","lanBox","wanBox","forwarderBox","excludeBox","rulesHint"]) $(id).hidden=manual;
     $("manualClientBox").hidden=$("clients").disabled=manual || $("autoClients").checked;
     $("interfaceHint").hidden=!manual;
     if (manual) {

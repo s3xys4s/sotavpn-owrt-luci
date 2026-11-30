@@ -31,7 +31,7 @@ try {
     const fixture=process.env.SOTA_CHR_FIXTURE==="1";
     const values = {fallback:fixture && job.name==="full" ? "ci-fallback" : "",imageSource:config.imageSource || "file",key:config.key,server:String(config.server),hwid:config.hwid,clients:"192.0.2.10/32",
       dns:"10.0.2.3",mode:job.mode,protocol:job.protocol||"auto",include:job.name==="combined"?"1.1.1.1/32\n*.example.com":"",
-      exclude:job.name==="combined"?"www.example.com":""};
+      exclude:job.name==="combined"?"www.example.com":fixture && job.name==="full"?"direct.test":""};
     await page.evaluate(values=>{
       for(const [id,value] of Object.entries(values)) {
         const element=document.getElementById(id);

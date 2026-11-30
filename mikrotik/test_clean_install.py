@@ -192,7 +192,7 @@ def check_telegram():
 
 
 def empty():
-    for menu, where in [("/container",""),("/container/envs",""),("/ip/dns/static",OWNER),
+    for menu, where in [("/container",""),("/container/envs",""),("/ip/dns/static",OWNER),("/ip/dns/forwarders",OWNER),
                         ("/ip/firewall/mangle",OWNER),("/ip/firewall/filter",OWNER),("/ip/firewall/nat",OWNER),
                         ("/routing/table",'name="sota-vpn"'),("/system/scheduler",OWNER),
                         ("/interface",'name="sota-link" or name="sota-veth0"'),("/disk",'slot="sota-work"'),
