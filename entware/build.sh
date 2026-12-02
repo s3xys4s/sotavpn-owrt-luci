@@ -7,7 +7,7 @@ mkdir -p "$dest"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pkg=sota-entware
-ver=0.3.0-1
+ver=0.4.0-1
 arch=aarch64-3.10
 printf '%s  %s\n' bde34f88ab454f2f8d7ee2c24dba2eff94da4371969d05f5c0b45faf3f824af8 "$engine" | sha256sum -c -
 mkdir -p "$work/data" "$work/control"
@@ -40,7 +40,7 @@ Architecture: $arch
 Maintainer: Sota Gateway contributors
 Section: net
 Depends: libc, libpthread, libopenssl, libssp, librt, ca-bundle, ip-full, ipset, flock, daemontools-encore
-Description: Sota Gateway web panel, VPN service and selective routing for Netcraze Entware
+Description: Sota Gateway web panel, VPN service and selective routing for ARM64 Entware on Keenetic and Netcraze (experimental)
 EOF
 echo /opt/etc/sota/network.conf >"$work/control/conffiles"
 archive() { tar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -C "$1" -czf "$2" .; }

@@ -6,16 +6,16 @@
 
 ## Compatibility
 
-The package targets the `aarch64-3.10` Entware architecture used by the Keenetic Hopper **KN-3811** and Netcraze Hopper **NC-3811**. The ARM64 lab verified installation with `opkg`, VPN traffic and WAN restoration. Testing with the firmware firewall and hardware acceleration on physical routers is pending. [Keenetic setup guide](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Netcraze setup guide](https://support.netcraze.ru/hopper/nc-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html)
+The package targets the `aarch64-3.10` Entware architecture used by the Keenetic Hopper **KN-3811** and Netcraze Hopper **NC-3811**. The ARM64 lab verified installation with `opkg`, VPN traffic and WAN restoration. **Sota Gateway for Entware has not been tested on physical Keenetic or Netcraze routers.** [Keenetic setup guide](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Netcraze setup guide](https://support.netcraze.ru/hopper/nc-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html)
 
 ## Install
 
 1. Install ARM64 Entware on the router. A USB drive can hold the package and settings. The firmware must provide TUN, IPv4 policy routing, IPv4/IPv6 Netfilter, ipset, MARK and REDIRECT. Use software forwarding during initial testing and verify egress from both wired and Wi-Fi clients.
-2. Get `sota-entware_0.3.0-1_aarch64-3.10.ipk` from the **entware-arm64** artifact of a passing run or a release containing the package. Upload the IPK to `/tmp` and run the following in the Entware shell. [Builds](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
+2. Download the IPK from GitHub Releases, copy it to the router's `/tmp` directory and run the following in the Entware shell. [Download sota-entware_0.4.0-1_aarch64-3.10.ipk](https://github.com/s3xys4s/sotavpn-router/releases/download/v0.4.0/sota-entware_0.4.0-1_aarch64-3.10.ipk)
 
 ```sh
 opkg update
-opkg install /tmp/sota-entware_0.3.0-1_aarch64-3.10.ipk
+opkg install /tmp/sota-entware_0.4.0-1_aarch64-3.10.ipk
 ```
 
 3. Open `http://<router-LAN-IP>:8088/`. The default binds to the IPv4 address of `br0`. To override it, write a local IPv4 address and port to `/opt/etc/sota/listen` and restart the service. Bind to a trusted management network. Anyone with access to the panel can manage the VPN.

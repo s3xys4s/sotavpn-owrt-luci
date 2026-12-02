@@ -28,7 +28,7 @@ Sota Gateway — **проект, сгенерированный ИИ** с пом
 
 **Экспериментальная поддержка Keenetic и Netcraze.** Пакет `sota-entware` предназначен для роутеров с Entware архитектуры `aarch64-3.10`. Например, Keenetic Hopper **KN-3811** и Netcraze Hopper **NC-3811** используют ARM64 Entware. [Инструкция для Keenetic](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Инструкция для Netcraze](https://support.netcraze.ru/hopper/nc-3811/ru/20980-installing-the-entware-repository-on-a-usb-drive.html)
 
-1. **Установите пакет.** В успешном запуске **Router builds** скачайте **Artifacts → entware-arm64**. Распакуйте ZIP, скопируйте IPK в `/tmp` роутера и выполните в оболочке Entware команды ниже. [Сборки для скачивания](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml?query=branch%3Amaster+is%3Asuccess)
+1. **Установите пакет.** Скачайте IPK из GitHub Releases, скопируйте его в `/tmp` роутера и выполните команды ниже в оболочке Entware. [Скачать IPK для Keenetic и Netcraze](https://github.com/s3xys4s/sotavpn-router/releases/download/v0.4.0/sota-entware_0.4.0-1_aarch64-3.10.ipk)
 
    ```sh
    opkg update
@@ -37,7 +37,7 @@ Sota Gateway — **проект, сгенерированный ИИ** с пом
 
 2. **Откройте веб-панель** по адресу `http://<LAN-IP-роутера>:8088/`. Укажите LAN-интерфейс и IP тестового клиента, сохраните ключ подписки и нажмите **Старт**. Кнопка **Проверить IP** покажет адреса выхода через WAN и VPN. В панели также настраиваются протокол, списки доменов и CIDR, исключения и DNS over HTTPS.
 
-**Статус испытаний.** На ARM64-стенде проверены VLESS и Hysteria2 по TCP и UDP, выборочная маршрутизация, восстановление туннеля после сбоя и возврат на WAN после остановки. Проверка на физических роутерах Keenetic и Netcraze, включая их межсетевой экран и аппаратное ускорение, ещё предстоит. [Требования, управление службой и удаление](entware/README.md)
+**На физических роутерах Keenetic и Netcraze эту версию Entware пока не тестировали.** На ARM64-стенде проверены VLESS и Hysteria2 по TCP и UDP, выборочная маршрутизация, восстановление туннеля после сбоя и возврат на WAN после остановки. [Требования, управление службой и удаление](entware/README.md)
 
 ## Установка на OpenWrt
 
@@ -163,8 +163,8 @@ Workflow **Router builds** параллельно собирает пакеты 
 Поставьте Git-тег на коммит, который хотите выпустить, в любой ветке. Команды ниже помечают текущий коммит.
 
 ```sh
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 GitHub Actions запускает Go-тесты, собирает пакеты для обеих версий OpenWrt и прикладывает к релизу IPK, подписанные APK, открытый ключ, два установочных ZIP для OpenWrt и `SHA256SUMS`. Версии пакетов берутся из двух Makefile в `openwrt/`. При изменении содержимого пакета увеличьте его `PKG_RELEASE`, чтобы роутер распознал обновление.

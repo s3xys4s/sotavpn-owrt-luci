@@ -6,16 +6,16 @@
 
 ## Совместимость
 
-Пакет собран для архитектуры Entware `aarch64-3.10`. Её используют Keenetic Hopper **KN-3811** и Netcraze Hopper **NC-3811**. На ARM64-стенде проверены установка через `opkg`, передача трафика по VPN и возврат на WAN. Взаимодействие со штатным межсетевым экраном и аппаратным ускорением на физических роутерах ещё предстоит проверить. [Руководство Keenetic](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Руководство Netcraze](https://support.netcraze.ru/hopper/nc-3811/ru/20980-installing-the-entware-repository-on-a-usb-drive.html)
+Пакет собран для архитектуры Entware `aarch64-3.10`. Её используют Keenetic Hopper **KN-3811** и Netcraze Hopper **NC-3811**. На ARM64-стенде проверены установка через `opkg`, передача трафика по VPN и возврат на WAN. **На физических роутерах Keenetic и Netcraze пакет Sota Gateway пока не тестировали.** [Руководство Keenetic](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Руководство Netcraze](https://support.netcraze.ru/hopper/nc-3811/ru/20980-installing-the-entware-repository-on-a-usb-drive.html)
 
 ## Установка
 
 1. Установите ARM64 Entware по инструкции для своей модели. Для ПО и настроек подойдёт USB-накопитель. Туннелю нужны `/dev/net/tun`, маршрутизация по меткам, модули Netfilter для IPv4/IPv6, ipset, MARK и REDIRECT. Для первого испытания используйте программную маршрутизацию и проверьте выход с проводного и Wi-Fi клиента.
-2. Скачайте `sota-entware_0.3.0-1_aarch64-3.10.ipk` из артефакта **entware-arm64** успешного запуска CI или из релиза, содержащего этот пакет. Загрузите файл в `/tmp` роутера и выполните команды в оболочке Entware. [Сборки](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
+2. Скачайте IPK из GitHub Releases, скопируйте в `/tmp` роутера и выполните команды в оболочке Entware. [Скачать sota-entware_0.4.0-1_aarch64-3.10.ipk](https://github.com/s3xys4s/sotavpn-router/releases/download/v0.4.0/sota-entware_0.4.0-1_aarch64-3.10.ipk)
 
 ```sh
 opkg update
-opkg install /tmp/sota-entware_0.3.0-1_aarch64-3.10.ipk
+opkg install /tmp/sota-entware_0.4.0-1_aarch64-3.10.ipk
 ```
 
 3. Откройте `http://<LAN-IP-роутера>:8088/`. По умолчанию панель слушает IPv4 интерфейса `br0`. Для другой сети запишите собственный локальный адрес и порт одной строкой в `/opt/etc/sota/listen` и перезапустите службу. Доступ к панели даёт управление VPN, поэтому используйте адрес доверенной сети администрирования.

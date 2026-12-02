@@ -28,7 +28,7 @@ Set **Server ID** to `auto` to choose a recommended server by latency, or enter 
 
 **Experimental support for Keenetic and Netcraze.** The `sota-entware` package targets routers with the `aarch64-3.10` Entware architecture. For example, the Keenetic Hopper **KN-3811** and Netcraze Hopper **NC-3811** both use ARM64 Entware. [Keenetic setup guide](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Netcraze setup guide](https://support.netcraze.ru/hopper/nc-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html)
 
-1. **Install the package.** Open a successful **Router builds** run and download **Artifacts → entware-arm64**. Unzip it, copy the IPK to the router's `/tmp` directory and run the following in the Entware shell. [Download builds](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml?query=branch%3Amaster+is%3Asuccess)
+1. **Install the package.** Download the IPK from GitHub Releases, copy it to the router's `/tmp` directory and run the following in the Entware shell. [Download the Keenetic and Netcraze IPK](https://github.com/s3xys4s/sotavpn-router/releases/download/v0.4.0/sota-entware_0.4.0-1_aarch64-3.10.ipk)
 
    ```sh
    opkg update
@@ -37,7 +37,7 @@ Set **Server ID** to `auto` to choose a recommended server by latency, or enter 
 
 2. **Open the web panel** at `http://<router-LAN-IP>:8088/`. Select the LAN interface and a test client's IP, save your subscription key and click **Start**. Click **Check IP** to see the WAN and VPN exit addresses. The panel also lets you select a protocol and configure domain and CIDR lists, exceptions and DNS over HTTPS.
 
-**Test coverage.** The ARM64 lab verified VLESS and Hysteria2 with TCP and UDP traffic, selective routing, tunnel recovery after a crash and a return to WAN after Stop. Testing on physical Keenetic and Netcraze routers, including their firmware firewalls and hardware acceleration, is pending. [Requirements, service management and removal](entware/README.en.md)
+**This Entware build has not been tested on physical Keenetic or Netcraze routers.** The ARM64 lab verified VLESS and Hysteria2 with TCP and UDP traffic, selective routing, tunnel recovery after a crash and a return to WAN after Stop. [Requirements, service management and removal](entware/README.en.md)
 
 ## Install on OpenWrt
 
@@ -163,8 +163,8 @@ For an already prepared AArch64 SDK, pass its absolute path to `tools/build_open
 Push a Git tag on the commit you want to release, from any branch. The example below tags the current commit.
 
 ```sh
-git tag v0.3.0
-git push origin v0.3.0
+git tag v0.4.0
+git push origin v0.4.0
 ```
 
 GitHub Actions runs the Go tests, builds both OpenWrt targets and publishes the IPKs, signed APKs, public key, two OpenWrt install ZIPs and `SHA256SUMS` on the tag's GitHub Release. Package versions come from the two OpenWrt Makefiles. Bump the relevant `PKG_RELEASE` when shipping changed package contents so the router can recognize an upgrade.
