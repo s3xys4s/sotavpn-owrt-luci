@@ -1,6 +1,6 @@
 # Working on Sota Gateway
 
-Start with [README.md](README.md) or [README.ru.md](README.ru.md). Both contain the full build from a clean checkout. This repository ships the OpenWrt packages `sota-gateway` and `luci-app-sota`, the MikroTik ARM64 OCI archive, its installer and the CHR SDK. Make changes in the source tree and rebuild the packages. The SDK package staging area and the output under `build/` are generated.
+Start with [README.md](README.md) or [README.ru.md](README.ru.md). Both contain the full build from a clean checkout. This repository ships the OpenWrt packages `sota-gateway` and `luci-app-sota`, the MikroTik ARM64 OCI archive, its installer, the CHR SDK and the ARM64 Entware IPK for Netcraze. Make changes in the source tree and rebuild the packages. The SDK package staging area and the output under `build/` are generated.
 
 ## Where to change things
 
@@ -42,7 +42,9 @@ On core recovery changes, exercise WAN failure with an active VPN, verify DNS an
 
 ## CI and publishing
 
-The `Router builds` workflow runs OpenWrt and the native ARM64 MikroTik build in parallel. Keep `s3xys4s/sotavpn-routeros:latest` editable in the offline generator and test both registry and file imports. Use `make package` for an engine-free OCI and verify cold starts with `make test-core-boot`. Docker Hub credentials belong only to the publishing job. The registry settings check sees only presence booleans. If credentials are missing, report the skipped Docker Hub push separately from the GitHub Release assets. The subscription-free factory test runs on QEMU TCG in CI; use the independent LAN probes in `mikrotik/test_clean_install.py` to verify real VPN egress in the dedicated lab. Set `DOCKERHUB_USERNAME` as a repository variable and `DOCKERHUB_TOKEN` as an encrypted Actions secret. Use the dedicated collaborator identity. Never include registry credentials in the OCI, ZIP or RouterOS scripts.
+The Entware target for Netcraze Hopper NC-3811 uses the shared panel with the `entware` build tag. Its package recipe, daemontools service, NDMS netfilter hook and legacy xtables/ipset policy live under `entware/`. Test with `go test -tags entware ./cmd/... ./internal/...`, `sh entware/build.sh` and `sudo bash tools/ci/test-entware.sh build/entware` on ARM64 Linux. The IPK regression uses an actual opkg installation and an independent LAN client and VPN server. Record physical NDMS testing separately. Keep the Entware IPK in the release checksums and require its regression before publishing a release.
+
+The `Router builds` workflow builds OpenWrt, MikroTik and Entware in parallel. Keep `s3xys4s/sotavpn-routeros:latest` editable in the offline generator and test both registry and file imports. Use `make package` for an engine-free OCI and verify cold starts with `make test-core-boot`. Docker Hub credentials belong only to the publishing job. The registry settings check sees only presence booleans. If credentials are missing, report the skipped Docker Hub push separately from the GitHub Release assets. The subscription-free factory test runs on QEMU TCG in CI; use the independent LAN probes in `mikrotik/test_clean_install.py` to verify real VPN egress in the dedicated lab. Set `DOCKERHUB_USERNAME` as a repository variable and `DOCKERHUB_TOKEN` as an encrypted Actions secret. Use the dedicated collaborator identity. Never include registry credentials in the OCI, ZIP or RouterOS scripts.
 
 ## State and repository hygiene
 

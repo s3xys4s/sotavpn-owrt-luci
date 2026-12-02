@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+run=/tmp/sota-entware
+lib=/opt/libexec/sota
+case "${PWD##*/}" in
+	core) echo "$$" > "$run/core.pid"; exec "$run/kittend" --endpoint "$run/core.sock" --state-dir "$run/core";;
+	controller) export SOTA_HTTP_LISTEN="$(cat "$run/listen")"; exec "$lib/controller" -router -state /opt/etc/sota;;
+	domains|exceptions|upstream) echo "$$" > "$run/${PWD##*/}.pid"; exec "$lib/smartdns" -f -c "$run/${PWD##*/}.conf" -p -;;
+	*) exit 2;;
+esac

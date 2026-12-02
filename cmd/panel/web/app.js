@@ -185,15 +185,15 @@ function setupPages(remote) {
   showPage();
 }
 async function init(){
-  let remote=false;
-  try{remote=(await (await fetch("/backends")).json()).openwrt===true}catch{}
-  openwrt=remote&&new URLSearchParams(location.search).get("runtime")!=="linux";
-  endpoint=openwrt?"/router-rpc":"/rpc";
+  let remote=false, entware=false;
+  try{const backends=await (await fetch("/backends")).json();remote=backends.openwrt===true;entware=backends.entware===true}catch{}
+  openwrt=entware || (remote&&new URLSearchParams(location.search).get("runtime")!=="linux");
+  endpoint=openwrt && !entware?"/router-rpc":"/rpc";
   el("runtime-label").hidden=!remote;
   el("runtime").value=openwrt?"openwrt":"linux";
   el("runtime").onchange=()=>{location.href=location.pathname+(el("runtime").value==="linux"?"?runtime=linux":"")+"#status"};
   resetIP();
-  setupPages(remote);
+  setupPages(remote || entware);
   await action(async()=>{const s=await rpc("status");render(s);if(s.has_key&&!s.servers?.length)await rpc("server.list")});
   await refreshEvents();
   setInterval(async()=>{if(busy||el("access").open)return;

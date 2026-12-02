@@ -56,7 +56,7 @@ func (a *app) corePart(q rpcRequest) (any, error) {
 		u = &coreUpload{token: hex.EncodeToString(id[:]), writer: writer, result: make(chan coreUploadResult, 1)}
 		a.router.coreUpload = u
 		go func() {
-			pin, _ := os.ReadFile("/etc/sota/trusted-package-sha256")
+			pin, _ := os.ReadFile(routerConfig + "trusted-package-sha256")
 			p, e := coreupdate.Import(context.Background(), "arm64", ramUpdateDir, reader, string(pin))
 			reader.CloseWithError(e)
 			u.result <- coreUploadResult{p, e}

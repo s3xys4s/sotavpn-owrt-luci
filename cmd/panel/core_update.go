@@ -14,9 +14,9 @@ import (
 	"time"
 )
 
-const coreExecutable = "/var/run/sota/kittend"
-const ramUpdateDir = "/var/run/sota/.core-update"
-const pendingCoreFile = "/var/run/sota/pending-core"
+const coreExecutable = routeRuntime + "kittend"
+const ramUpdateDir = routeRuntime + ".core-update"
+const pendingCoreFile = routeRuntime + "pending-core"
 
 type coreUpdateReport struct {
 	Running bool   `json:"running"`
@@ -35,16 +35,27 @@ var prepareCore = func(ctx context.Context, exe, dest, scratch string) (coreupda
 func runningInstalledCore() bool {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	data, err := exec.CommandContext(ctx, "ubus", "call", "service", "list", `{"name":"sota"}`).Output()
-	var services map[string]struct {
-		Instances map[string]struct {
-			PID int `json:"pid"`
-		} `json:"instances"`
+	var pid int
+	if entwareBuild {
+		f, err := os.ReadFile(routeRuntime + "core.pid")
+		if err != nil {
+			return false
+		}
+		if _, err := fmt.Sscan(string(f), &pid); err != nil {
+			return false
+		}
+	} else {
+		data, err := exec.CommandContext(ctx, "ubus", "call", "service", "list", `{"name":"sota"}`).Output()
+		var services map[string]struct {
+			Instances map[string]struct {
+				PID int `json:"pid"`
+			} `json:"instances"`
+		}
+		if err != nil || json.Unmarshal(data, &services) != nil {
+			return false
+		}
+		pid = services["sota"].Instances["core"].PID
 	}
-	if err != nil || json.Unmarshal(data, &services) != nil {
-		return false
-	}
-	pid := services["sota"].Instances["core"].PID
 	if pid <= 1 {
 		return false
 	}
@@ -89,6 +100,9 @@ func (r *routerControl) loadPendingCore() {
 func signalCore() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
+	if entwareBuild {
+		return exec.CommandContext(ctx, serviceTool, "signal-core").Run()
+	}
 	return exec.CommandContext(ctx, "ubus", "call", "service", "signal", `{"name":"sota","instance":"core","signal":15}`).Run()
 }
 

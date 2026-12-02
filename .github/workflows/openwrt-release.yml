@@ -45,6 +45,17 @@ jobs:
           curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:18080/backends
           node tools/ci/test-panel-ui.mjs http://127.0.0.1:18080/
 
+      - name: Exercise the Entware web panel in Chrome
+        run: |
+          go build -tags entware -o "$RUNNER_TEMP/entware-panel" ./cmd/panel
+          mkdir -m 700 "$RUNNER_TEMP/entware-state"
+          SOTA_API_ENABLED=true SOTA_WEB_ENABLED=true SOTA_HTTP_LISTEN=127.0.0.1:18083 \
+            "$RUNNER_TEMP/entware-panel" -state "$RUNNER_TEMP/entware-state" &
+          panel=$!
+          trap 'kill "$panel" 2>/dev/null || :' EXIT
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:18083/backends
+          node tools/ci/test-panel-ui.mjs http://127.0.0.1:18083/ entware
+
       - name: Test the offline MikroTik configurator
         run: |
           node tools/sync-mikrotik-presets.mjs --check
@@ -107,6 +118,38 @@ jobs:
         with:
           name: openwrt-release
           path: dist/
+          if-no-files-found: error
+
+  entware:
+    name: Build and regress Entware ARM64
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - name: Build native controller and Entware IPK
+        run: |
+          go test -tags entware ./cmd/... ./internal/...
+          url=https://github.com/sotavpn/sotavpn-app/releases/download/v1.8.11/sotaconnect_arm64.deb
+          curl -fLsS --retry 3 "$url" -o "$RUNNER_TEMP/sota.deb"
+          python3 tools/extract.py "$RUNNER_TEMP/sota.deb" build/arm64 --source "$url" \
+            --sha256 44ec209c690ed718879486341529dd89e01b3783790b306c2b5cfe7681ecedbd --version '1.8.11+1892' --arch arm64
+          sh entware/build.sh build/entware
+      - name: Install with opkg and exercise the service with a separate LAN and VPN peer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends iproute2 iptables kmod wget
+          sudo bash tools/ci/test-entware.sh build/entware
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: entware-arm64
+          path: build/entware/
           if-no-files-found: error
 
   mikrotik:
@@ -274,7 +317,7 @@ jobs:
         run: sudo bash tools/ci/test-openwrt-packages.sh "$OPENWRT" dist
 
   publish:
-    needs: [build, regression, mikrotik, chr]
+    needs: [build, regression, mikrotik, chr, entware]
     if: github.event_name == 'push' && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -290,6 +333,15 @@ jobs:
         with:
           name: mikrotik-arm64
           path: mikrotik-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: entware-arm64
+          path: entware-dist
+      - name: Collect Entware release assets
+        run: |
+          (cd entware-dist && sha256sum -c SHA256SUMS)
+          cp entware-dist/*.ipk dist/
+          cat entware-dist/SHA256SUMS >> dist/SHA256SUMS
       - name: Collect MikroTik release assets
         run: |
           (cd mikrotik-dist && sha256sum -c SHA256SUMS)

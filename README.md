@@ -1,12 +1,12 @@
 # Sota Gateway
 
-[![OpenWrt build and regression tests](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml/badge.svg?branch=master)](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
+[![Router builds and regression tests](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml/badge.svg?branch=master)](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
 [![Latest release](https://img.shields.io/github/v/release/s3xys4s/sotavpn-router)](https://github.com/s3xys4s/sotavpn-router/releases/latest)
 [![OpenWrt ARM64](https://img.shields.io/badge/OpenWrt-ARM64-00B5E2?logo=openwrt&logoColor=white)](#build-the-openwrt-packages)
 
 [Русский](README.ru.md) · [Agent guide](AGENTS.md)
 
-Sota Gateway runs Sota Connect on ARM64 OpenWrt and MikroTik RouterOS. OpenWrt uses LuCI to select servers, manage DNS and route traffic. MikroTik uses a container configured through RouterOS and an offline HTML configurator.
+Sota Gateway runs Sota Connect on ARM64 routers. OpenWrt uses LuCI, MikroTik RouterOS uses a container and an offline configurator, and Entware provides a web panel for stock Netcraze firmware. [Install Entware on Hopper NC-3811](entware/README.en.md)
 
 Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota Connect’s original `kittend` VPN engine.
 
@@ -137,7 +137,7 @@ For an already prepared AArch64 SDK, pass its absolute path to `tools/build_open
 
 ## GitHub releases
 
-**Router builds** builds the MikroTik ARM64 OCI archive alongside the OpenWrt packages. Branches and pull requests produce downloadable artifacts. CI boots a factory ARM64 CHR, installs two browser-generated configurations, checks packet classification and uninstalls both. Tagged releases publish the verified MikroTik OCI and both OpenWrt builds even while the separate Docker Hub account is being set up. The workflow reports a skipped registry push until both credentials are configured. Publishing uses a separate Docker ID with collaborator access to the image repository. Configure the Actions variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` for that ID. The default branch publishes `latest` and `sha-<commit>`. Release tags publish the matching Docker tag when valid and a commit tag. GitHub Releases include the MikroTik install ZIP, source SDK and OCI archive.
+**Router builds** builds the OpenWrt packages, the MikroTik ARM64 OCI archive and the Entware ARM64 IPK in parallel. Branches and pull requests produce downloadable artifacts. CI boots a factory ARM64 CHR, exercises full, selective and interface-only installations from the browser configurator and checks routing and removal. Tagged releases publish the verified Entware IPK, MikroTik OCI and both OpenWrt builds even while the separate Docker Hub account is being set up. The workflow reports a skipped registry push until both credentials are configured. Publishing uses a separate Docker ID with collaborator access to the image repository. Configure the Actions variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` for that ID. The default branch publishes `latest` and `sha-<commit>`. Release tags publish the matching Docker tag when valid and a commit tag. GitHub Releases include the MikroTik install ZIP, source SDK and OCI archive.
 
 Push a Git tag on the commit you want to release, from any branch. The example below tags the current commit.
 

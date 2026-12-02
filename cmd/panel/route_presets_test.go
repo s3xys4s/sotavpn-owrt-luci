@@ -88,7 +88,11 @@ func TestChatGPTPresetsUpgradeOnce(t *testing.T) {
 func TestDomainExceptionTargets(t *testing.T) {
 	route := string(domainSetConfig([]string{"*.mixed.example"}, "resolved"))
 	excluded := string(domainSetConfig([]string{"-.mixed.example"}, "bypass_resolved"))
-	if route != "nftset /*.mixed.example/#4:inet#sota_guard#resolved\n" || excluded != "nftset /-.mixed.example/#4:inet#sota_guard#bypass_resolved\n" {
+	want, bypass := "nftset /*.mixed.example/#4:inet#sota_guard#resolved\n", "nftset /-.mixed.example/#4:inet#sota_guard#bypass_resolved\n"
+	if entwareBuild {
+		want, bypass = "ipset /*.mixed.example/#4:sota_resolved\n", "ipset /-.mixed.example/#4:sota_bypass_resolved\n"
+	}
+	if route != want || excluded != bypass {
 		t.Fatal(route, excluded)
 	}
 }

@@ -19,8 +19,7 @@ import (
 	"time"
 )
 
-const routeListFile = "/etc/sota/route-list.txt"
-const routeRuntime = "/var/run/sota/"
+const routeListFile = routerConfig + "route-list.txt"
 const listLimit = 256 * 1024
 
 type networkSettings struct {
@@ -225,13 +224,21 @@ func compileRoutes() error {
 		set string
 		ips []string
 	}{{"listed", rules.ips}, {"bypass", exclusions.ips}} {
+		if entwareBuild {
+			if err := atomicFile(routeRuntime+group.set+".list", []byte(strings.Join(group.ips, "\n")+"\n")); err != nil {
+				return err
+			}
+			continue
+		}
 		for i := 0; i < len(group.ips); i += 128 {
 			end := min(i+128, len(group.ips))
 			fmt.Fprintf(&nft, "add element inet sota_guard %s { %s }\n", group.set, strings.Join(group.ips[i:end], ", "))
 		}
 	}
-	if err := atomicFile(routeRuntime+"list.nft", []byte(nft.String())); err != nil {
-		return err
+	if !entwareBuild {
+		if err := atomicFile(routeRuntime+"list.nft", []byte(nft.String())); err != nil {
+			return err
+		}
 	}
 	if err := atomicFile(routeRuntime+"bypass.dns", domainSetConfig(exclusions.domains, "bypass_resolved")); err != nil {
 		return err
@@ -242,9 +249,15 @@ func compileRoutes() error {
 func getNetwork() (networkSettings, error) {
 	var n networkSettings
 	values := map[string]string{}
-	b, err := exec.Command("uci", "-q", "show", "sota.main").Output()
+	var b []byte
+	var err error
+	if entwareBuild {
+		b, err = os.ReadFile(routerConfig + "network.conf")
+	} else {
+		b, err = exec.Command("uci", "-q", "show", "sota.main").Output()
+	}
 	if err != nil {
-		return n, errors.New("Не удалось прочитать настройки UCI")
+		return n, errors.New("Не удалось прочитать настройки маршрутизации")
 	}
 	for _, line := range strings.Split(string(b), "\n") {
 		k, v, ok := strings.Cut(line, "=")
@@ -357,6 +370,14 @@ func persistNetwork(n *networkSettings) error {
 	if err := cache.write(cachePath(hash)); err != nil {
 		return err
 	}
+	if entwareBuild {
+		settings := fmt.Sprintf("enabled=%s\nprotected_device=%s\ndns=%s\ndoh_url=%s\nclients=%s\nbypass=%s\nrule_hash=%s\nrule_format=3\n", flag, n.Device, n.DNS, n.DoHURL, strings.Join(strings.Fields(n.Clients), " "), strings.Join(strings.Fields(n.Bypass), " "), hash)
+		if err := atomicFile(routerConfig+"network.conf", []byte(settings)); err != nil {
+			return err
+		}
+		n.storedHash, n.ruleFormat = hash, "3"
+		return nil
+	}
 	fmt.Fprintf(&batch, "set sota.main.rule_hash=%s\nset sota.main.rule_format=3\ncommit sota\n", hash)
 	// A private delta directory keeps concurrent system-wide UCI edits separate.
 	dir, err := os.MkdirTemp("", "sota-uci-")
@@ -380,7 +401,7 @@ func applyNetwork() error {
 	if err := exec.CommandContext(ctx, policyTool, "apply").Run(); err != nil {
 		return err
 	}
-	return exec.CommandContext(ctx, "/etc/init.d/sota", "reload").Run()
+	return exec.CommandContext(ctx, serviceTool, "reload").Run()
 }
 
 func (a *app) setNetwork(ctx context.Context, n networkSettings) (networkSettings, error) {

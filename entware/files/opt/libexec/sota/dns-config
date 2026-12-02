@@ -1,0 +1,43 @@
+#!/bin/sh
+# The two matching stages keep a direct exception visible even under a VPN wildcard.
+set -eu
+run=/tmp/sota-entware
+get() { sed -n "s/^$1=//p" /opt/etc/sota/network.conf; }
+dns=$(get dns); doh=$(get doh_url); dev=$(get protected_device)
+for name in upstream exceptions domains; do
+	case "$name" in
+		upstream) bind=127.0.0.1:1054;;
+		exceptions) bind=127.0.0.1:1055;;
+		domains) bind="0.0.0.0:1053@$dev";;
+	esac
+	{
+		printf 'bind %s\nbind-tcp %s\n' "$bind" "$bind"
+		cat <<'EOF'
+resolv-file /dev/null
+speed-check-mode none
+dualstack-ip-selection no
+cache-size 0
+cache-persist no
+serve-expired no
+rr-ttl-min 0
+rr-ttl-max 300
+ipset-timeout yes
+log-console yes
+log-level warn
+EOF
+		case "$name" in
+			upstream)
+				if [ -n "$doh" ]; then
+					host=${doh#https://}; host=${host%%/*}; host=${host%%:*}
+					printf 'ca-file %s\nserver %s -bootstrap-dns -exclude-default-group -set-mark 21327\nserver-https %s -tls-host-verify %s -set-mark 21327\n' "$SSL_CERT_FILE" "$dns" "$doh" "$host"
+				else
+					printf 'server %s -set-mark 21327\n' "$dns"
+				fi
+				printf 'server 127.0.0.1:53 -group local -exclude-default-group\nnameserver /lan/local\n'
+				;;
+			exceptions) echo 'server 127.0.0.1:1054'; cat "$run/bypass.dns";;
+			domains) echo 'server 127.0.0.1:1055'; cat "$run/list.dns";;
+		esac
+	} >"$run/$name.conf.new"
+	mv "$run/$name.conf.new" "$run/$name.conf"
+done

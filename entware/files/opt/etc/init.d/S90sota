@@ -1,0 +1,88 @@
+#!/bin/sh
+# Entware calls this entry point at boot and before unmounting /opt.
+set -eu
+export PATH=/opt/bin:/opt/sbin:/usr/sbin:/usr/bin:/sbin:/bin
+export SSL_CERT_FILE=/opt/etc/ssl/certs/ca-certificates.crt
+umask 077
+run=/tmp/sota-entware
+lib=/opt/libexec/sota
+conf=/opt/etc/sota
+get() { sed -n "s/^$1=//p" "$conf/network.conf"; }
+boot_job() {
+	job=$1
+	dir="$run/jobs/$job"
+	mkdir -p "$dir"
+	ln -sf "$lib/worker" "$dir/run"
+	if ! svok "$dir"; then
+		supervise "$dir" </dev/null >/dev/null 2>&1 9>&- &
+		i=0
+		while ! svok "$dir"; do i=$((i+1)); [ "$i" -lt 6 ] || return 1; sleep 1; done
+	fi
+	svc -u "$dir"
+}
+end_job() {
+	dir="$run/jobs/$1"
+	if svok "$dir" 2>/dev/null; then
+		svc -dx "$dir"
+		i=0
+		while svok "$dir"; do i=$((i+1)); [ "$i" -lt 8 ] || { svc -kx "$dir"; return; }; sleep 1; done
+	fi
+}
+reload_dns() {
+	if [ "$(get enabled)" = 1 ]; then
+		"$lib/dns-config"
+		for job in upstream exceptions domains; do
+			old=$(cat "$run/$job.pid" 2>/dev/null || :)
+			if svok "$run/jobs/$job" 2>/dev/null; then svc -t "$run/jobs/$job"; else boot_job "$job"; fi
+			i=0
+			while :; do
+				pid=$(cat "$run/$job.pid" 2>/dev/null || :)
+				[ -n "$pid" ] && [ "$pid" != "$old" ] && [ "$(readlink "/proc/$pid/exe" || :)" = "$lib/smartdns" ] && break
+				i=$((i+1)); [ "$i" -lt 6 ] || return 1; sleep 1
+			done
+		done
+	else
+		for job in domains exceptions upstream; do end_job "$job"; done
+	fi
+}
+case "${1:-}" in
+	signal-core) exec svc -t "$run/jobs/core";;
+	status) for job in core controller upstream exceptions domains; do [ ! -d "$run/jobs/$job" ] || svstat "$run/jobs/$job"; done; exit;;
+	start|stop|restart|reload) ;;
+	*) echo "Usage: $0 {start|stop|restart|reload|status}" >&2; exit 2;;
+esac
+[ -d "$run" ] || mkdir -m 700 "$run"
+[ ! -L "$run" ] && ls -nd "$run" | awk '$1=="drwx------" && $3==0 {ok=1} END {exit !ok}' || exit 1
+"$lib/controller" -check-runtime
+[ "$1" != restart ] || { "$0" stop; exec "$0" start; }
+exec 9>"$run/service.lock"
+flock -x 9
+case "$1" in
+	start)
+		mkdir -p "$run/core" "$run/.core-update"
+		if [ ! -e "$run/kittend" ]; then ln -s "$lib/kittend" "$run/kittend"; fi
+		"$lib/controller" -install-route-defaults
+		# Check the LAN listener before changing forwarding.
+		if [ -f "$conf/listen" ]; then cat "$conf/listen" >"$run/listen"; else
+			addr=$(ip -4 -o addr show dev br0 | awk 'NR==1 {sub(/\/.*/,"",$4); print $4}')
+			[ -n "$addr" ] || { echo "Set a LAN IPv4:port in /opt/etc/sota/listen" >&2; exit 1; }
+			echo "$addr:8088" >"$run/listen"
+		fi
+		rm -f "$run/stopping"
+		"$lib/policy" apply
+		boot_job core
+		reload_dns
+		boot_job controller
+		;;
+	reload)
+		[ ! -e "$run/stopping" ] || exit 0
+		reload_dns
+		;;
+	stop)
+		touch "$run/stopping"
+		# The suspend RPC clears the policy directly and preserves boot intent.
+		if [ -S "$run/rpc.sock" ]; then "$lib/controller" -call service.suspend </dev/null >/dev/null || :; fi
+		for job in controller core domains exceptions upstream; do end_job "$job"; done
+		"$lib/policy" clear
+		;;
+esac

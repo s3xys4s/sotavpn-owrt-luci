@@ -20,8 +20,7 @@ import (
 	"sota-gateway/internal/core"
 )
 
-const rpcSocket = "/var/run/sota/rpc.sock"
-const policyTool = "/usr/libexec/sota-policy"
+const rpcSocket = routeRuntime + "rpc.sock"
 
 type event struct {
 	Time    string `json:"time"`
@@ -50,7 +49,7 @@ func (r *app) record(level, message string) {
 }
 
 func (a *app) serveRouter() error {
-	a.router = &routerControl{core: core.Adapter{Endpoint: "/var/run/sota/core.sock", Interface: "sota0"}, schedule: make(chan time.Duration, 1), manualRefresh: make(chan struct{}, 1)}
+	a.router = &routerControl{core: core.Adapter{Endpoint: routeRuntime + "core.sock", Interface: "sota0"}, schedule: make(chan time.Duration, 1), manualRefresh: make(chan struct{}, 1)}
 	a.router.loadPendingCore()
 	data, _ := os.ReadFile(filepath.Join(filepath.Dir(a.file), "core-auto-update"))
 	a.router.autoCore = string(data) == "1\n"
@@ -76,6 +75,19 @@ func (a *app) serveRouter() error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if entwareBuild {
+		addr := os.Getenv("SOTA_HTTP_LISTEN")
+		host, _, err := net.SplitHostPort(addr)
+		if err != nil || net.ParseIP(host).To4() == nil || net.ParseIP(host).IsUnspecified() {
+			return errors.New("Entware requires a LAN IPv4 listen address")
+		}
+		httpListener, err := net.Listen("tcp4", addr)
+		if err != nil {
+			return err
+		}
+		defer httpListener.Close()
+		go (&http.Server{Handler: a.handler(true, true), ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 12 * time.Second, WriteTimeout: 70 * time.Second}).Serve(httpListener)
+	}
 	go a.runCoreUpdates(ctx)
 	go a.runListRefresh(ctx)
 	go a.maintainTunnel(ctx)
@@ -150,9 +162,7 @@ func (r *routerControl) releaseTun() error {
 				return nil
 			}
 			if attempt >= 4 && !restarted {
-				ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				err = exec.CommandContext(ctx, "ubus", "call", "service", "signal", `{"name":"sota","instance":"core","signal":15}`).Run()
-				cancel()
+				err = signalCore()
 				if err != nil {
 					break
 				}
@@ -185,6 +195,13 @@ func (r *routerControl) control(op string, p json.RawMessage) (json.RawMessage, 
 		}
 		if err := r.activateOnConnect(); err != nil {
 			return nil, err
+		}
+		if entwareBuild {
+			network, err := getNetwork()
+			if err != nil {
+				return nil, err
+			}
+			r.core.DNS = network.DNS
 		}
 		if err := r.core.Start(p); err != nil {
 			r.core.Stop()

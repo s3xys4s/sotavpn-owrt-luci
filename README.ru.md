@@ -1,12 +1,12 @@
 # Sota Gateway
 
-[![Сборка OpenWrt и регрессионные тесты](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml/badge.svg?branch=master)](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
+[![Сборки и регрессионные тесты для роутеров](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml/badge.svg?branch=master)](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
 [![Последний релиз](https://img.shields.io/github/v/release/s3xys4s/sotavpn-router)](https://github.com/s3xys4s/sotavpn-router/releases/latest)
 [![OpenWrt ARM64](https://img.shields.io/badge/OpenWrt-ARM64-00B5E2?logo=openwrt&logoColor=white)](#сборка-пакетов-openwrt)
 
 [English](README.md) · [Инструкции для ИИ-агентов](AGENTS.md)
 
-Sota Gateway подключает ARM64-роутеры с OpenWrt и MikroTik RouterOS к Sota Connect. Для OpenWrt есть интерфейс LuCI с выбором сервера, DNS и маршрутов. Для MikroTik есть контейнер RouterOS и автономный HTML-конфигуратор.
+Sota Gateway подключает ARM64-роутеры к Sota Connect. На OpenWrt управление доступно через LuCI, на MikroTik — через контейнер и автономный конфигуратор. Для штатной прошивки Netcraze есть пакет Entware с веб-панелью. [Установка Entware на Hopper NC-3811](entware/README.md)
 
 Sota Gateway — **проект, сгенерированный ИИ** с помощью OpenAI Codex. Шлюз использует оригинальное VPN-ядро `kittend` из Sota Connect.
 
@@ -137,7 +137,7 @@ ls "build/candidate-filogic-$version"
 
 ## Релизы на GitHub
 
-Workflow **Router builds** параллельно собирает OpenWrt и ARM64-образ для MikroTik. CI загружает заводской ARM64 CHR, устанавливает два сценария из браузера, проверяет маршрутизацию пакетами и удаляет обе установки. По тегу OCI и оба комплекта OpenWrt публикуются в GitHub Releases. Пока учётные данные Docker Hub не настроены, соответствующий шаг пропускается с пояснением. Для публикации в Docker Hub задайте переменную Actions `DOCKERHUB_USERNAME` и секрет `DOCKERHUB_TOKEN` отдельного Docker ID с доступом к репозиторию образа. Основная ветка публикует `latest` и `sha-<коммит>`, релиз также получает соответствующий допустимый Docker-тег. В GitHub Release входят установочный ZIP для MikroTik, SDK с исходниками и OCI-архив.
+Workflow **Router builds** параллельно собирает пакеты OpenWrt, ARM64-образ для MikroTik и ARM64-пакет Entware. CI загружает заводской ARM64 CHR, проверяет созданные конфигуратором установки для всей сети, выбранных назначений и режима «Только интерфейс», маршрутизацию и удаление. По тегу пакет Entware, OCI и оба комплекта OpenWrt публикуются в GitHub Releases. Пока учётные данные Docker Hub не настроены, соответствующий шаг пропускается с пояснением. Для публикации в Docker Hub задайте переменную Actions `DOCKERHUB_USERNAME` и секрет `DOCKERHUB_TOKEN` отдельного Docker ID с доступом к репозиторию образа. Основная ветка публикует `latest` и `sha-<коммит>`, релиз также получает соответствующий допустимый Docker-тег. В GitHub Release входят установочный ZIP для MikroTik, SDK с исходниками и OCI-архив.
 
 Поставьте Git-тег на коммит, который хотите выпустить, в любой ветке. Команды ниже помечают текущий коммит.
 

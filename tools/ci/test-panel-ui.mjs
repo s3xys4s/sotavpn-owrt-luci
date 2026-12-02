@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 const origin = process.argv[2];
+const entware = process.argv[3] === "entware";
 assert.ok(origin, "Provide the URL of the local Go panel");
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
@@ -26,7 +27,7 @@ try {
   const actions = [];
   let pingReads=0;
   let upload = Buffer.alloc(0), receivedContinuation = false;
-  await page.route("**/router-rpc", async route => {
+  await page.route(entware ? "**/rpc" : "**/router-rpc", async route => {
     const { id, method, params } = route.request().postDataJSON();
     let result;
     switch (method) {
@@ -86,6 +87,7 @@ try {
 
   await page.goto(origin);
   await page.waitForFunction(() => document.querySelector("#hwid")?.value.length === 64);
+  assert.equal(await page.locator("#runtime-label").isHidden(), entware);
   assert.equal(await page.locator("#hwid").isDisabled(), true);
   const toolbar = page.locator(".sota-service-actions button");
   assert.deepEqual(await toolbar.allTextContents(), ["Старт", "Стоп", "Перезапуск"]);

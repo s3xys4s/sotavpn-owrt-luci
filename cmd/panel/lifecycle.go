@@ -113,9 +113,16 @@ func (a *app) recoverTunnel(ctx context.Context) error {
 	if *st.State != 0 && *st.State != 4 && !(*st.State == 2 && linkErr != nil) {
 		return nil
 	}
-	enabled, err := exec.Command("uci", "-q", "get", "sota.main.enabled").Output()
-	if err != nil || strings.TrimSpace(string(enabled)) != "1" {
-		return err
+	if entwareBuild {
+		data, err := os.ReadFile(routerConfig + "network.conf")
+		if err != nil || !strings.Contains("\n"+string(data), "\nenabled=1\n") {
+			return err
+		}
+	} else {
+		enabled, err := exec.Command("uci", "-q", "get", "sota.main.enabled").Output()
+		if err != nil || strings.TrimSpace(string(enabled)) != "1" {
+			return err
+		}
 	}
 	if *st.State != 0 {
 		if err := a.stopLocal(); err != nil {

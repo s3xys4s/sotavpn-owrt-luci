@@ -1,0 +1,138 @@
+#!/bin/sh
+# Own only the named chains, sets and routing rules reserved below.
+set -eu
+PATH=/usr/sbin:/sbin:/opt/sbin:/opt/bin:/usr/bin:/bin
+run=/tmp/sota-entware
+cfg=/opt/etc/sota/network.conf
+lib=/opt/libexec/sota
+mark=0x534f
+table=21519
+get() { sed -n "s/^$1=//p" "$cfg"; }
+ipt() { iptables -t "$@"; }
+ip6t() { ip6tables -t "$@"; }
+check() {
+	[ -f "$run/policy-owned" ] && ipt mangle -C PREROUTING -j SOTA_CLASS &&
+		ip -4 rule show | grep -q "fwmark $mark lookup $table" &&
+		ip -4 route show table "$table" | grep -q '^blackhole default'
+}
+case "${1:-}" in
+	check) check; exit;;
+	route) check; exec ip -4 route replace default dev sota0 metric 10 table "$table";;
+	apply|clear|hook) ;;
+	*) exit 2;;
+esac
+exec 8>"$run/policy.lock"
+flock -x 8
+service_hooks() {
+	# family, table, parent chain and Sota jump target
+	hook ipt mangle PREROUTING SOTA_CLASS
+	hook ipt nat PREROUTING SOTA_DNS
+	hook ipt filter INPUT SOTA_INPUT
+	hook ipt filter OUTPUT SOTA_OUTPUT
+	hook ipt filter FORWARD SOTA_FWD
+	hook ip6t filter INPUT SOTA6_INPUT
+	hook ip6t filter FORWARD SOTA6_FWD
+}
+sets='sota_clients sota_bypass sota_listed sota_resolved sota_bypass_resolved'
+if [ "$1" = clear ] || [ "$(get enabled)" != 1 ] || [ -e "$run/stopping" ]; then
+	[ -f "$run/policy-owned" ] || exit 0
+	hook() {
+		cmd=$1; tab=$2; parent=$3; chain=$4
+		while "$cmd" "$tab" -C "$parent" -j "$chain" 2>/dev/null; do "$cmd" "$tab" -D "$parent" -j "$chain"; done
+		if "$cmd" "$tab" -S "$chain" >/dev/null 2>&1; then "$cmd" "$tab" -F "$chain"; "$cmd" "$tab" -X "$chain"; fi
+	}
+	service_hooks
+	for set in $sets; do if ipset list -n | grep -Fxq "$set"; then ipset destroy "$set"; fi; done
+	ip -4 rule del pref 79 fwmark "$mark" table "$table" 2>/dev/null || :
+	ip -4 rule del pref 8999 table main 2>/dev/null || :
+	ip -4 route flush table "$table" 2>/dev/null || :
+	rm -f "$run/policy-owned" "$run/domain-hash"
+	exit 0
+fi
+if [ "$1" = hook ] && [ ! -e "$run/policy-owned" ]; then exit 0; fi
+dev=$(get protected_device)
+case "$dev" in ''|*[!a-zA-Z0-9._-]*|lo|sota0) exit 2;; esac
+ip link show dev "$dev" >/dev/null
+if [ ! -f "$run/policy-owned" ]; then
+	hook() { if "$1" "$2" -S "$4" >/dev/null 2>&1; then echo "Firewall chain $4 is in use" >&2; return 1; fi; }
+	service_hooks
+	existing=$(ipset list -n)
+	for set in $sets sota_staging; do ! echo "$existing" | grep -Fxq "$set" || { echo "IP set $set is in use" >&2; exit 1; }; done
+	[ -z "$(ip -4 route show table "$table" 2>/dev/null || :)" ] || exit 1
+	! ip -4 rule show | grep -Eq '^(79|8999):' || { echo 'Routing priority in use' >&2; exit 1; }
+	touch "$run/policy-owned"
+fi
+if [ "$1" = apply ]; then
+	"$lib/controller" -compile-routes
+	for set in $sets; do ipset -exist create "$set" hash:net family inet timeout 0 maxelem 262144; done
+	stage=sota_staging
+	trap 'ipset destroy sota_staging 2>/dev/null || :' EXIT
+	for kind in clients bypass listed; do
+		ipset -exist create "$stage" hash:net family inet timeout 0 maxelem 262144
+		ipset flush "$stage"
+		case "$kind" in
+			clients) echo "$(get clients)" | tr ' ' '\n' >"$run/ips.tmp"; [ -n "$(get clients)" ] || echo 0.0.0.0/0 >"$run/ips.tmp";;
+			bypass) cat "$run/bypass.list" >"$run/ips.tmp"; echo "$(get bypass)" | tr ' ' '\n' >>"$run/ips.tmp";;
+			listed) cp "$run/listed.list" "$run/ips.tmp";;
+		esac
+		awk 'NF && $1=="0.0.0.0/0" {print "add sota_staging 0.0.0.0/1";print "add sota_staging 128.0.0.0/1";next} NF {print "add sota_staging " $1}' "$run/ips.tmp" >"$run/sets.restore"
+		ipset -exist restore <"$run/sets.restore"
+		ipset swap "$stage" "sota_$kind"
+	done
+	ipset destroy "$stage"
+	hash=$(cat "$run/list.dns" "$run/bypass.dns" | sha256sum | cut -d' ' -f1)
+	if [ "$(cat "$run/domain-hash" 2>/dev/null || :)" != "$hash" ]; then
+		ipset flush sota_resolved; ipset flush sota_bypass_resolved; echo "$hash" >"$run/domain-hash"
+	fi
+fi
+ip -4 route replace blackhole default metric 32000 table "$table"
+if ip link show sota0 >/dev/null 2>&1; then ip -4 route replace default dev sota0 metric 10 table "$table"; fi
+ip -4 rule show | grep -q "^79:.*fwmark $mark lookup $table" || ip -4 rule add pref 79 fwmark "$mark" table "$table"
+ip -4 rule show | grep -q '^8999:.*lookup main$' || ip -4 rule add pref 8999 table main
+iptables-restore -n <<EOF
+*mangle
+:SOTA_CLASS - [0:0]
+-F SOTA_CLASS
+-A SOTA_CLASS ! -i $dev -j RETURN
+-A SOTA_CLASS -m set ! --match-set sota_clients src -j RETURN
+-A SOTA_CLASS -p udp --dport 53 -j MARK --set-mark $mark
+-A SOTA_CLASS -p tcp --dport 53 -j MARK --set-mark $mark
+-A SOTA_CLASS -m set --match-set sota_bypass dst -j RETURN
+-A SOTA_CLASS -m set --match-set sota_bypass_resolved dst -j RETURN
+-A SOTA_CLASS -m set --match-set sota_listed dst -j MARK --set-mark $mark
+-A SOTA_CLASS -m set --match-set sota_resolved dst -j MARK --set-mark $mark
+COMMIT
+*nat
+:SOTA_DNS - [0:0]
+-F SOTA_DNS
+-A SOTA_DNS -i $dev -m mark --mark $mark -p udp --dport 53 -j REDIRECT --to-ports 1053
+-A SOTA_DNS -i $dev -m mark --mark $mark -p tcp --dport 53 -j REDIRECT --to-ports 1053
+COMMIT
+*filter
+:SOTA_INPUT - [0:0]
+:SOTA_OUTPUT - [0:0]
+:SOTA_FWD - [0:0]
+-F SOTA_INPUT
+-F SOTA_OUTPUT
+-F SOTA_FWD
+-A SOTA_INPUT -i $dev -m set --match-set sota_clients src -p udp --dport 1053 -j ACCEPT
+-A SOTA_INPUT -i $dev -m set --match-set sota_clients src -p tcp --dport 1053 -j ACCEPT
+-A SOTA_OUTPUT -m mark --mark $mark ! -o sota0 -j DROP
+-A SOTA_FWD -m mark --mark $mark ! -o sota0 -j DROP
+-A SOTA_FWD -i $dev -o sota0 -m mark --mark $mark -j ACCEPT
+-A SOTA_FWD -i sota0 -o $dev -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+COMMIT
+EOF
+ip6tables-restore -n <<EOF
+*filter
+:SOTA6_INPUT - [0:0]
+:SOTA6_FWD - [0:0]
+-F SOTA6_INPUT
+-F SOTA6_FWD
+-A SOTA6_INPUT -i $dev -p udp --dport 53 -j DROP
+-A SOTA6_INPUT -i $dev -p tcp --dport 53 -j DROP
+-A SOTA6_FWD -i $dev -j DROP
+COMMIT
+EOF
+hook() { "$1" "$2" -C "$3" -j "$4" 2>/dev/null || "$1" "$2" -I "$3" 1 -j "$4"; }
+service_hooks

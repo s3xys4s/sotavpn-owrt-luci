@@ -15,7 +15,7 @@ var ErrIPC = errors.New("core IPC failed")
 var ErrIncompatible = errors.New("unsupported core protocol")
 var ErrRejected = errors.New("core rejected operation")
 
-type Adapter struct{ Endpoint, Interface string }
+type Adapter struct{ Endpoint, Interface, DNS string }
 type session struct {
 	net.Conn
 	reader  *bufio.Reader
@@ -121,7 +121,11 @@ func (a Adapter) Start(profile []byte) error {
 	if name == "" {
 		name = "sotatest0"
 	}
-	options, err := json.Marshal(map[string]any{"inbound_mode": "tun", "interface_name": name, "network_stack": "gvisor", "ipv6": false, "bypass_lan": false})
+	local := map[string]any{"inbound_mode": "tun", "interface_name": name, "network_stack": "gvisor", "ipv6": false, "bypass_lan": false}
+	if a.DNS != "" {
+		local["dns_servers"] = []string{a.DNS}
+	}
+	options, err := json.Marshal(local)
 	if err != nil {
 		return err
 	}

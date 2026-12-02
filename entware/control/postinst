@@ -1,0 +1,3 @@
+#!/bin/sh
+[ -z "${IPKG_INSTROOT:-}" ] || exit 0
+exec /opt/etc/init.d/S90sota start

@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"sota-gateway/internal/coreupdate"
 	"sota-gateway/internal/profile"
 )
 
@@ -425,7 +426,7 @@ func (a *app) handler(api, web bool) http.Handler {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 		if web && r.URL.Path == "/backends" && r.Method == "GET" {
 			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]bool{"openwrt": bridge})
+			json.NewEncoder(w).Encode(map[string]bool{"openwrt": bridge, "entware": entwareBuild})
 			return
 		}
 		if bridge && r.URL.Path == "/router-rpc" {
@@ -493,7 +494,11 @@ func start() error {
 	method := flag.String("call", "", "invoke one OpenWrt RPC method with JSON parameters on stdin")
 	installDefaults := flag.Bool("install-route-defaults", false, "initialize the built-in route lists once")
 	compile := flag.Bool("compile-routes", false, "compile validated routing lists")
+	checkRuntime := flag.Bool("check-runtime", false, "verify executable RAM storage")
 	flag.Parse()
+	if *checkRuntime {
+		return coreupdate.CheckRAM(routeRuntime)
+	}
 	if *installDefaults {
 		return installRouteDefaults()
 	}
