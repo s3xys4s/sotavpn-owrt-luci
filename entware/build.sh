@@ -21,6 +21,14 @@ curl -fLsS --retry 3 https://bin.entware.net/aarch64-k3.10/smartdns_46.1-1_aarch
 echo "220b73eff5be179789c2ae0ccf2b5185150ebbfdeb7ce4dc9ed50a8ffff7180c  $work/dns.ipk" | sha256sum -c -
 tar -xzOf "$work/dns.ipk" ./data.tar.gz >"$work/dns.tar.gz"
 tar -xzOf "$work/dns.tar.gz" ./opt/sbin/smartdns >"$lib/smartdns"
+doc="$work/data/opt/share/doc/sota-entware"
+mkdir -p "$doc"
+source_url=https://codeload.github.com/pymumu/smartdns/tar.gz/refs/tags/Release46.1
+curl -fLsS --retry 3 "$source_url" -o "$work/smartdns-source.tar.gz"
+echo "6307503fa409b9c6b87556d1b1f8eaf99c7be5b06a9d479ec3589c875391a6b3  $work/smartdns-source.tar.gz" | sha256sum -c -
+tar -xzOf "$work/smartdns-source.tar.gz" smartdns-Release46.1/LICENSE >"$doc/SmartDNS-LICENSE"
+printf 'SmartDNS 46.1 (GPL-3.0-or-later)\nSource: %s\nEntware recipe: %s\n' "$source_url" \
+    https://github.com/Entware/entware-packages/tree/master/net/smartdns >"$doc/SmartDNS-source"
 chmod 755 "$lib/"* "$work/data/opt/etc/init.d/S90sota" "$work/data/opt/etc/ndm/netfilter.d/90-sota.sh"
 chmod 700 "$work/data/opt/etc/sota"; chmod 600 "$work/data/opt/etc/sota/network.conf"
 cp entware/control/* "$work/control/"
