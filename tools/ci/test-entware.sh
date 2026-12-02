@@ -40,8 +40,24 @@ done
 ln -s /proc/self/fd "$root/dev/fd"
 ln -s /tmp "$root/dev/shm"
 rootcmd=(chroot "$root" /usr/bin/env PATH=/usr/bin:/opt/bin:/opt/sbin:/usr/sbin:/sbin:/bin SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt)
-"${rootcmd[@]}" opkg update
-"${rootcmd[@]}" opkg install busybox ca-bundle libopenssl ip-full ipset flock daemontools-encore sing-box-go
+# opkg keeps packages that installed successfully when a later download fails.
+install_from_feed() {
+    local delay status log="$root/tmp/opkg-feed.log"
+    for delay in 0 5 15 30; do
+        sleep "$delay"
+        if "${rootcmd[@]}" opkg "$@" >"$log" 2>&1; then
+            cat "$log"
+            return 0
+        else
+            status=$?
+        fi
+        cat "$log" >&2
+        grep -q 'opkg_download: Failed to download' "$log" || return "$status"
+    done
+    return "$status"
+}
+install_from_feed update
+install_from_feed install busybox ca-bundle libopenssl ip-full ipset flock daemontools-encore sing-box-go
 # The package's postinst and all service operations run inside the test network.
 unshare --net --mount --propagation private --pid --fork --kill-child --mount-proc \
     python3 tools/ci/entware-regression.py "$root"
