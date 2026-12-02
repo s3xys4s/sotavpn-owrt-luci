@@ -1,12 +1,16 @@
-# Entware для Netcraze Hopper NC-3811
+# Entware для Keenetic и Netcraze (экспериментально)
 
 [English](README.en.md)
 
-Пакет `sota-entware` запускает оригинальное ARM64-ядро Sota Connect и веб-панель на штатной прошивке Netcraze. В панели доступны выбор сервера и протокола, пинги, HWID, диагностика внешнего IP, журналы, ручные правила, TXT-файлы, обновляемые списки и исключения, обычный DNS и DoH. [Entware для NC-3811](https://support.netcraze.ru/hopper/nc-3811/ru/20980-installing-the-entware-repository-on-a-usb-drive.html)
+Пакет `sota-entware` предназначен для запуска оригинального ARM64-ядра Sota Connect на штатной прошивке роутера. В веб-панели доступны выбор сервера и протокола, пинги, HWID, диагностика внешнего IP, журналы, ручные правила, TXT-файлы, обновляемые списки и исключения, обычный DNS и DoH.
+
+## Совместимость
+
+Пакет собран для архитектуры Entware `aarch64-3.10`. Её используют Keenetic Hopper **KN-3811** и Netcraze Hopper **NC-3811**. На ARM64-стенде проверены установка через `opkg`, передача трафика по VPN и возврат на WAN. Взаимодействие со штатным межсетевым экраном и аппаратным ускорением на физических роутерах ещё предстоит проверить. [Руководство Keenetic](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Руководство Netcraze](https://support.netcraze.ru/hopper/nc-3811/ru/20980-installing-the-entware-repository-on-a-usb-drive.html)
 
 ## Установка
 
-1. Установите ARM64 Entware по инструкции Netcraze. Для ПО и настроек подойдёт USB-накопитель. Туннелю нужны `/dev/net/tun`, маршрутизация по меткам, модули Netfilter для IPv4/IPv6, ipset, MARK и REDIRECT. Для первого испытания используйте программную маршрутизацию и проверьте выход с проводного и Wi-Fi клиента. Аппаратное ускорение NDMS проверяется на конкретной прошивке.
+1. Установите ARM64 Entware по инструкции для своей модели. Для ПО и настроек подойдёт USB-накопитель. Туннелю нужны `/dev/net/tun`, маршрутизация по меткам, модули Netfilter для IPv4/IPv6, ipset, MARK и REDIRECT. Для первого испытания используйте программную маршрутизацию и проверьте выход с проводного и Wi-Fi клиента.
 2. Скачайте `sota-entware_0.3.0-1_aarch64-3.10.ipk` из артефакта **entware-arm64** успешного запуска CI или из релиза, содержащего этот пакет. Загрузите файл в `/tmp` роутера и выполните команды в оболочке Entware. [Сборки](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml)
 
 ```sh

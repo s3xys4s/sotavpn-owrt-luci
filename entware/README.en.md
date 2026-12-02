@@ -1,8 +1,12 @@
-# Entware for Netcraze Hopper NC-3811
+# Entware for Keenetic and Netcraze (experimental)
 
 [Русский](README.md)
 
-`sota-entware` runs the Sota Connect ARM64 engine and the bilingual web panel on stock Netcraze firmware. The panel includes server and protocol selection, latency, HWID, WAN/tunnel IP diagnostics, logs, CIDR and domain rules, file imports, remote lists, exceptions and DoH. [Hopper Entware installation](https://support.netcraze.ru/hopper/nc-3811/en/18482-installing-opkg-entware-in-the-router-s-internal-memory.html)
+`sota-entware` packages the original Sota Connect ARM64 engine for stock router firmware. Its bilingual web panel includes server and protocol selection, latency, HWID, WAN/tunnel IP diagnostics, logs, CIDR and domain rules, file imports, remote lists, exceptions and DoH.
+
+## Compatibility
+
+The package targets the `aarch64-3.10` Entware architecture used by the Keenetic Hopper **KN-3811** and Netcraze Hopper **NC-3811**. The ARM64 lab verified installation with `opkg`, VPN traffic and WAN restoration. Testing with the firmware firewall and hardware acceleration on physical routers is pending. [Keenetic setup guide](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Netcraze setup guide](https://support.netcraze.ru/hopper/nc-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html)
 
 ## Install
 

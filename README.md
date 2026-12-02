@@ -6,7 +6,11 @@
 
 [Русский](README.ru.md) · [Agent guide](AGENTS.md)
 
-Sota Gateway runs Sota Connect on ARM64 routers. OpenWrt uses LuCI, MikroTik RouterOS uses a container and an offline configurator, and Entware provides a web panel for stock Netcraze firmware. [Install Entware on Hopper NC-3811](entware/README.en.md)
+Sota Gateway runs Sota Connect on ARM64 routers. Choose the installation for your router.
+
+- **OpenWrt** ships gateway packages and a LuCI interface. [Install on OpenWrt](#install-on-openwrt)
+- **MikroTik RouterOS** runs an ARM64 container configured with a web tool. [Install on MikroTik](#install-on-mikrotik)
+- **Entware on Keenetic and Netcraze (experimental)** provides an IPK and a web panel for stock firmware. [Install with Entware](#install-with-entware)
 
 Sota Gateway is an **AI-generated project** built with OpenAI Codex around Sota Connect’s original `kittend` VPN engine.
 
@@ -19,6 +23,21 @@ Open the [MikroTik configurator](https://s3xys4s.github.io/sotavpn-router/), ent
 Choose **Interface only** to manage IPv4 routes yourself. The configurator shows the container IP to use as your gateway. [Manual routing on MikroTik](mikrotik/README.en.md#interface-only)
 
 Set **Server ID** to `auto` to choose a recommended server by latency, or enter a numeric ID to pin it. **Server IDs** shows the live catalog with latency measured from the router. You can install with an empty server ID and keep clients on WAN while you choose. **Settings** prompts for the ID, protocol and startup mode. Enter keeps the displayed value. Connection changes take effect on the next container start.
+
+## Install with Entware
+
+**Experimental support for Keenetic and Netcraze.** The `sota-entware` package targets routers with the `aarch64-3.10` Entware architecture. For example, the Keenetic Hopper **KN-3811** and Netcraze Hopper **NC-3811** both use ARM64 Entware. [Keenetic setup guide](https://support.keenetic.com/hopper/kn-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html) · [Netcraze setup guide](https://support.netcraze.ru/hopper/nc-3811/en/20980-installing-the-entware-repository-on-a-usb-drive.html)
+
+1. **Install the package.** Open a successful **Router builds** run and download **Artifacts → entware-arm64**. Unzip it, copy the IPK to the router's `/tmp` directory and run the following in the Entware shell. [Download builds](https://github.com/s3xys4s/sotavpn-router/actions/workflows/openwrt-release.yml?query=branch%3Amaster+is%3Asuccess)
+
+   ```sh
+   opkg update
+   opkg install /tmp/sota-entware_*_aarch64-3.10.ipk
+   ```
+
+2. **Open the web panel** at `http://<router-LAN-IP>:8088/`. Select the LAN interface and a test client's IP, save your subscription key and click **Start**. Click **Check IP** to see the WAN and VPN exit addresses. The panel also lets you select a protocol and configure domain and CIDR lists, exceptions and DNS over HTTPS.
+
+**Test coverage.** The ARM64 lab verified VLESS and Hysteria2 with TCP and UDP traffic, selective routing, tunnel recovery after a crash and a return to WAN after Stop. Testing on physical Keenetic and Netcraze routers, including their firmware firewalls and hardware acceleration, is pending. [Requirements, service management and removal](entware/README.en.md)
 
 ## Install on OpenWrt
 
@@ -76,7 +95,7 @@ apk add ./sota-gateway-*.apk ./luci-app-sota-*.apk
 
 - **Connection.** Auto follows the provider profile. VLESS and Hysteria2 select a transport explicitly. Start remembers the connection across reboots. Stop restores normal routing and DNS and persists across reboots. Restart reconnects the selected server. OpenWrt's `procd` supervises the service.
 - **Routing and DNS.** Enter one IPv4/CIDR, exact domain or wildcard per line. Combine manual rules, uploaded TXT files and periodically refreshed HTTP(S) lists. Exceptions take priority and go through WAN. Set a DNS resolver or a DNS over HTTPS endpoint with bootstrap DNS. Domain rules use IPv4 answers from the gateway's resolver. The active policy blocks IPv6 forwarding on the selected LAN interface.
-- **Management.** LuCI follows the OpenWrt language and includes IP diagnostics, recent logs and a read-only HWID field. The router packages use LuCI exclusively. The repository also contains the optional standalone HTTP panel for a trusted Linux lab, with its own language selector.
+- **Management.** LuCI follows the OpenWrt language and includes IP diagnostics, recent logs and a read-only HWID field. The OpenWrt packages use LuCI. The repository also contains the optional standalone HTTP panel for a trusted Linux lab, with its own language selector.
 - **Live controls.** The status page measures HTTPS latency through the active tunnel. Select another server and click **Switch server** to reconnect while the gateway and routing policy stay active. Matching IPv4 traffic uses the VPN, exceptions and other destinations use WAN. **Refresh URL lists** checks all saved routes and exceptions, including the official Telegram CIDR feed and separate ChatGPT domain and IPv4/CIDR lists from OpenCCK.
 - **Flash storage.** OpenWrt keeps downloaded lists in RAM. After a reboot, manual rules, uploaded files and bundled lists apply immediately. Custom URL rules take effect once their source is reachable. A service restart keeps the RAM cache.
 
@@ -93,6 +112,8 @@ The archive, staged executable and rollback file use RAM. A reboot starts the pa
 For offline startup after a reboot, extract `kittend` and `release.json` on your computer. Upload both to a persistent directory you own and enter its path in the installer. The container reads the fallback and runs a verified copy in tmpfs. For an unknown version enter an independently verified SHA-256 for the package or fallback executable in the corresponding configurator field. [Extract the engine in your browser](https://s3xys4s.github.io/sotavpn-router/core-extractor.html)
 
 When a fallback directory is configured, RouterOS checks the backup every Monday at 03:00 router time. Run `/system/script/run sota-weekly-fallback` to check immediately. The scheduler copies the connected engine to the older of two files, `sota-weekly-a` and `sota-weekly-b`, then reads it back and checks SHA-256. The previous slot survives a failed or interrupted write. A matching version and digest skips the write. A stopped container stays stopped. Allow about 104 MiB of persistent space for the two current ARM64 copies, plus space for your own optional `kittend`. Uninstall removes the scheduler and its two files.
+
+**Entware.** Click **Update core** in the web panel or enable daily checks. The service contacts the CDN over WAN first and retries through the active tunnel if needed. To install an official ARM64 DEB manually, upload it on the **Debug** tab. The updated engine stays in RAM until reboot, when the service starts the engine bundled in the IPK.
 
 ## Build the OpenWrt packages
 
